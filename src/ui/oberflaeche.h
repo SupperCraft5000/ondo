@@ -1,0 +1,56 @@
+/* Bedienlogik und Seiten, ohne Bezug zur Hardware. */
+#ifndef OBERFLAECHE_H
+#define OBERFLAECHE_H
+#include "bild.h"
+#include "../wlan.h"
+#include <stdint.h>
+
+enum { QUELLE_SNAPCAST, QUELLE_SENDSPIN };
+enum { STANDBY_UHR, STANDBY_AUS };
+
+/* Was angezeigt wird. Der Aufrufer haelt es aktuell. */
+struct modell {
+    int stunde, minute, wochentag, tag, monat;      /* wochentag 0 = Sonntag, monat 1..12; stunde < 0: unbekannt */
+    int verbunden, spielt, steuerbar;
+    char titel[128], interpret[128], server[64], netz[40], adresse[40], version[24], name[64];
+    int laut, laut_max, kh_max, stumm;
+    int kopfhoerer;                 /* eingesteckt */
+    int bass, hoehen;               /* -6..6 dB */
+    int quelle;
+    int wartet;                     /* Sendspin: Freigabe in Music Assistant fehlt noch */
+    struct wlan_netz netze[WLAN_MAX];
+    int netze_anzahl, wlan_sucht;
+    char wlan_ssid[33], wlan_stand[24];
+    int web_passwort;               /* gesetzt */
+    int standby, helligkeit;        /* helligkeit 1..10 */
+    int firmware;                   /* 0 = nichts, sonst Fortschritt des Firmware-Updates in Prozent + 1 */
+};
+
+/* Rechts/Links: Navigationsknopf. Lauter/Leiser: eigener Lautstaerkeknopf, wirkt auf jeder Seite. */
+enum ereignis { E_RECHTS, E_LINKS, E_DRUECKEN, E_ZURUECK, E_STUMM, E_LAUTER, E_LEISER, E_HEIM, E_AUSTASTE, E_ANZAHL };
+enum aktion { A_LAUT, A_STUMM, A_QUELLE, A_LAUT_MAX, A_STANDBY, A_HELLIGKEIT, A_KH_MAX, A_BASS, A_HOEHEN, A_NEUSTART, A_PASSWORT_WEG,
+              A_WLAN_SUCHEN, A_WLAN_WAEHLEN };      /* waehlen: Name und Passwort stehen in ssid und text */
+
+struct oberflaeche {
+    struct modell m;
+    int seite, wahl[8], aendern, alt;
+    char ssid[33], text[64];        /* WLAN-Passwort in Eingabe */
+    int zeichen, zu_kurz;           /* Stelle im Zeichenrad */
+    int64_t letzte_us;              /* letzte Bedienung oder Wiedergabe */
+    int64_t start_us;               /* bis dahin Startbild mit Logo, 0 = vorbei */
+    int neu;                        /* muss neu gezeichnet werden */
+    void (*aktion)(void *arg, enum aktion a, int wert);
+    void *arg;
+};
+
+void ui_neu(struct oberflaeche *u, void (*aktion)(void *, enum aktion, int), void *arg);
+/* Startbild zeigen; endet von selbst oder bei der ersten Bedienung */
+void ui_start(struct oberflaeche *u, int64_t jetzt_us);
+void ui_modell(struct oberflaeche *u, const struct modell *m, int64_t jetzt_us);
+void ui_ereignis(struct oberflaeche *u, enum ereignis e, int64_t jetzt_us);
+/* Zurueck zum Ruhebild nach laengerer Pause; regelmaessig aufrufen */
+void ui_takt(struct oberflaeche *u, int64_t jetzt_us);
+void ui_zeichnen(struct oberflaeche *u, struct bild *b);
+/* gewuenschte Displayhelligkeit 0..10 */
+int ui_helligkeit(const struct oberflaeche *u);
+#endif

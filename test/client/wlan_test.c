@@ -1,0 +1,44 @@
+/* Antworten von wpa_supplicant auswerten */
+#include "../../src/wlan.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static int fehler;
+#define PRUEFE(x) do { if (!(x)) { printf("FEHLER Zeile %d: %s\n", __LINE__, #x); fehler = 1; } } while (0)
+#define Z(b, p, f, s) b "\t2412\t" p "\t" f "\t" s "\n"
+int main(void)
+{
+    static const char scan[] = "bssid / frequency / signal level / flags / ssid\n"
+        Z("a", "-80", "[WPA2-PSK-CCMP][ESS]", "Heim") Z("b", "-50", "[WPA2-PSK-CCMP][WPS][ESS]", "K\\xc3\\xbcche \\\"1\\\"")
+        Z("c", "-60", "[WPA2-PSK-CCMP][ESS]", "Heim") Z("d", "-70", "[ESS]", "Gast") Z("e", "-40", "[WPA2-EAP-CCMP][ESS]", "Firma")
+        Z("f", "-45", "[WEP][ESS]", "Alt") Z("g", "-30", "[WPA2-PSK-CCMP][ESS]", "") Z("h", "-30", "[ESS]", "\\x00\\x00") Z("i", "190", "[WPA2-SAE-CCMP][ESS]", "Drei")
+        "kaputt\n" Z("j", "-90", "[ESS]", "123456789012345678901234567890123");
+    struct wlan_netz n[WLAN_MAX];
+    char ssid[33], b[600], f[32];
+    int i, k = wlan_liste(scan, n, WLAN_MAX), g;
+    PRUEFE(k == 6);
+    PRUEFE(!strcmp(n[0].ssid, "Firma") && n[0].art == WLAN_UNGEEIGNET && !strcmp(n[1].ssid, "Alt") && n[1].art == WLAN_UNGEEIGNET);
+    PRUEFE(!strcmp(n[2].ssid, "Küche \"1\"") && n[2].staerke == 4 && n[2].art == WLAN_PASSWORT);
+    PRUEFE(!strcmp(n[3].ssid, "Heim") && n[3].staerke == 3 && !strcmp(n[4].ssid, "Drei") && n[4].art == WLAN_UNGEEIGNET);
+    PRUEFE(!strcmp(n[5].ssid, "Gast") && n[5].art == WLAN_OFFEN);
+    PRUEFE(wlan_liste(scan, n, 2) == 2 && !strcmp(n[1].ssid, "Alt"));
+    PRUEFE(wlan_liste("", n, 4) == 0 && wlan_liste("FAIL\n", n, 4) == 0);
+    PRUEFE(wlan_feld("bssid=x\nssid=Heim=1\nwpa_state=COMPLETED\n", "ssid", f, sizeof f) && !strcmp(f, "Heim=1"));
+    PRUEFE(!wlan_feld("bssid=x\n", "ssid", f, sizeof f) && !*f);
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n3\tHeim\tany\t[TEMP-DISABLED]\n", ssid, &g) == 3 && g && !strcmp(ssid, "Heim"));
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n0\tHeim\tany\t[DISABLED]\n", ssid, &g) == 0 && !g);
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n", ssid, &g) == -1 && !*ssid);
+    PRUEFE(wlan_eingabe_ok("Heim", "12345678") && wlan_eingabe_ok("Heim", "") && !wlan_eingabe_ok("Heim", "1234567") && !wlan_eingabe_ok("", "12345678"));
+    PRUEFE(!wlan_eingabe_ok("Heim", "1234567ü") && !wlan_eingabe_ok("Hei\nm", ""));
+    srand(1);
+    for (i = 0; i < 300000; i++) {          /* verfaelschte Antworten */
+        int l = rand() % (int)sizeof scan, m;
+        memcpy(b, scan, sizeof scan); b[l] = 0;
+        for (m = rand() % 6; m > 0; m--) if (l) b[rand() % l] = "\t\n\\x-"[rand() % 5];
+        k = wlan_liste(b, n, 1 + rand() % WLAN_MAX);
+        if (k < 0 || k > WLAN_MAX) { PRUEFE(0); break; }
+        wlan_gespeichert(b, ssid, &g);
+    }
+    puts(fehler ? "FEHLER" : "OK WLAN");
+    return fehler;
+}

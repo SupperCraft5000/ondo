@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- Scenes for the pictures in docs/img: the real web page and the real display pages with sample data. See images.ps1. -->
+<html lang="en"><head><meta charset="utf-8"><title>Scene</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;background:radial-gradient(900px 620px at 22% 40%,#0f5a5fcc,transparent),radial-gradient(900px 640px at 84% 62%,#7a3216bb,transparent),#090e0f;font-family:"Segoe UI",sans-serif;color:#f2f2f2;position:relative}
+svg.waves{position:absolute;inset:0;fill:none;stroke-linecap:round}
+.stage{position:absolute;inset:0;perspective:2400px}
+.dev{position:absolute;background:#05070a;border:3px solid #39424a;box-shadow:0 0 0 2px #000,0 50px 90px #000b;overflow:hidden}
+.phone{width:396px;height:800px;border-radius:52px;padding:14px}
+.phone iframe{width:390px;height:830px;transform:scale(.9282);transform-origin:0 0;border-radius:42px}
+.desk{width:1010px;height:690px;border-radius:22px;padding:14px}
+.desk iframe{width:1160px;height:780px;transform:scale(.845);transform-origin:0 0;border-radius:10px}
+iframe{border:0;display:block;color-scheme:dark}
+.screen{position:absolute;padding:16px;border-radius:26px;background:#05070a;border:3px solid #39424a;box-shadow:0 0 0 2px #000,0 40px 70px #000a}
+.screen img{display:block;border-radius:8px;image-rendering:auto}
+.screen span{position:absolute;left:0;right:0;top:calc(100% + 14px);text-align:center;font-size:26px;color:#cfe3e2}
+.top{position:absolute;left:110px;top:120px;display:flex;align-items:center;gap:36px}.top svg{width:150px;height:150px}
+.top b{display:block;font:700 130px/1 "Segoe UI",sans-serif;letter-spacing:-.03em}
+.sub{position:absolute;left:116px;top:310px;font-size:37px;line-height:1.35;color:#cfe3e2;width:760px}
+.shade{position:absolute;inset:auto 0 0;height:300px;background:linear-gradient(transparent,#090e0fe6 65%)}
+.cap{position:absolute;left:64px;bottom:46px;border-left:8px solid #5dcaa5;padding-left:24px}
+.cap b{display:block;font-size:56px;line-height:1.15}.cap i{font:400 32px "Segoe UI",sans-serif;color:#cfe3e2}
+</style></head><body>
+<svg class="waves" viewBox="0 0 1920 1080"><g stroke="#5dcaa5"><path d="M0 700c160-240 320-240 480 0s320 240 480 0 320-240 480 0 320 240 480 0" stroke-width="5" opacity=".5"/><path d="M0 740c160-200 320-200 480 0s320 200 480 0 320-200 480 0 320 200 480 0" stroke-width="3" opacity=".28"/><path d="M0 780c160-160 320-160 480 0s320 160 480 0 320-160 480 0 320 160 480 0" stroke-width="2" opacity=".2"/></g></svg>
+<script>
+const logo='<svg viewBox="4 4 56 56"><circle cx="32" cy="32" r="24" fill="none" stroke="#f2f2f2" stroke-width="4"/><path d="M17 32c5-12 10-12 15 0s10 12 15 0" fill="none" stroke="#5dcaa5" stroke-width="4.5" stroke-linecap="round"/></svg>';
+const dev=(c,v,x,y,r=0,s=1)=>`<div class="dev ${c}" style="left:${x}px;top:${y}px;transform:rotateY(${r}deg) scale(${s})"><iframe src="/#${v}"></iframe></div>`;
+const scr=(n,x,y,w,t='')=>`<div class="screen" style="left:${x}px;top:${y}px"><img src="/display/${n}.png" width="${w}" height="${w*.75}">${t?`<span>${t}</span>`:''}</div>`;
+const cap=(t,u)=>`<div class="shade"></div><div class="cap"><b>${t}</b><i>${u}</i></div>`;
+const K={
+hero:()=>`<div class="top">${logo}<b>Ondo</b></div><div class="sub">Snapcast and Sendspin for the Logitech Squeezebox Radio. No Logitech Media Server needed.</div>${scr('d_playing',116,520,540)}<div class="stage">${dev('phone','sound',1420,170,-14,.98)}${dev('phone','start',985,130,0,1.02)}</div>`,
+home:()=>`<div class="stage">${dev('desk','start',90,80,8)}${dev('phone','start',1330,90,-10,.98)}</div>`+cap('Every dropout counted','Signal, buffer and dropouts of the last hour'),
+network:()=>`<div class="stage">${dev('phone','system',150,60,12,.98)}${dev('desk','net',690,90,-7)}</div>`+cap('Set up in the browser','Server, Wi-Fi, password and updates'),
+display:()=>[['start','Start'],['playing','Now playing'],['clock','Standby clock'],['menu','Menu'],['sound','Sound'],['wifi','Wi-Fi']].map(([n,t],i)=>scr('d_'+n,112+i%3*580,64+(i/3|0)*510,500,t)).join('')};
+document.body.insertAdjacentHTML('beforeend',K[new URLSearchParams(location.search).get('k')]());
+</script></body></html>

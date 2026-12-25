@@ -1,0 +1,125 @@
+# User guide
+
+- [Installing](#installing)
+- [On the radio](#on-the-radio)
+- [Web page](#web-page)
+- [Updating](#updating)
+- [Removing Ondo](#removing-ondo)
+- [Troubleshooting](#troubleshooting)
+
+## Installing
+
+You need a Windows PC with [PowerShell 7](https://aka.ms/powershell) on the same network as the radio. Connect the radio to its power supply.
+
+1. Download `ondo-<version>-installer.zip` from the [latest release](https://github.com/SupperCraft5000/ondo/releases/latest) and unpack it.
+2. On the radio, open Settings > Advanced > Remote Login and switch on SSH. The radio shows a password.
+3. Double-click `Install Ondo.cmd`. It searches your network for the radio, asks for the password once and copies Ondo.
+4. What happens next depends on the firmware of the radio:
+   - **9.x:** The radio restarts and shows Ondo.
+   - **7.x or 8.x:** The installer also downloads the free community firmware 9.0.2 (16 MB) and copies it to the radio.
+     On the radio, open Settings > Advanced > Software Update and confirm 9.0.2. After the restart, Ondo runs.
+     This path has not been tried on a real radio yet.
+
+Then the settings open in your browser. Ondo finds the Snapserver by itself. For Music Assistant, change "Play via" to Sendspin.
+
+If the search does not find the radio, start the installer with its address:
+
+```powershell
+.\install.ps1 192.168.1.20
+```
+
+A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/getting-started/migrate-from-uesr/) first.
+
+## On the radio
+
+![Pages of the display](img/display.jpg)
+
+| Control | Effect |
+|---|---|
+| Volume knob | Volume, on every page except the Wi-Fi password |
+| Large knob | Turn: volume, or move in the menu. Press: open the menu, choose |
+| Back | One level up |
+| Home | Back to the start page |
+| Play/pause, next, previous | Control the playback, if the server allows it |
+| Power | Standby |
+
+| Menu | Contents |
+|---|---|
+| Play via | Snapcast or Sendspin |
+| Sound | Mute, maximum volume, maximum for headphones, bass, treble |
+| Network | Connection, address, Wi-Fi, clear the web password |
+| System | Brightness, clock in standby, name, version, restart |
+
+Titles and playback control need a server that offers them. Music Assistant does so with Sendspin and with its built-in Snapserver.
+
+**Wi-Fi password:** Turn the large knob to a character and press it. The volume knob jumps between 0-9, a-z, A-Z and Done.
+It is easier on the web page while the radio is connected by cable.
+
+## Web page
+
+![Web page](img/home.jpg)
+
+Open the address that the radio shows under Menu > Network. The page works on phones and computers.
+
+- **Home:** state, statistics, playback and volume
+- **Sound:** bass, treble and volume limits
+- **Display:** brightness and standby
+- **Network:** name, server, Wi-Fi, pairing with Music Assistant
+- **System:** update, password, restart
+
+### Statistics
+
+| Value | Meaning |
+|---|---|
+| Dropouts | Interruptions since the start of Ondo. A pause by the server does not count. |
+| Buffer | Music in reserve, in milliseconds |
+| Connection | Wi-Fi signal in dBm, closer to 0 is better. "Cable" for Ethernet. |
+| Sync deviation | Difference between the measured and the intended playback time |
+
+The chart covers the last hour. It shows the Wi-Fi signal, or the buffer if the radio is connected by cable. Each dot is a minute with dropouts.
+The values are lost when Ondo restarts.
+
+### Password
+
+The password is optional. Without one, anybody on your network can change the settings.
+The page uses no encryption (HTTP), so choose a password that you use nowhere else. Do not make the radio reachable from the internet.
+Forgotten? Choose Menu > Network > Clear web password on the radio.
+
+## Updating
+
+1. Download `ondo-<version>.update` from the [latest release](https://github.com/SupperCraft5000/ondo/releases/latest).
+2. On the web page, open System, choose the file and confirm.
+
+Settings are kept. The radio only accepts signed files. If a new version crashes three times within its first two minutes, the previous one comes back.
+
+## Removing Ondo
+
+This needs the [source code](https://github.com/SupperCraft5000/ondo), because the script is not part of the installer:
+
+```powershell
+.\install-manual.ps1 192.168.1.20 -Remove
+```
+
+After the next restart, the original user interface is back. Your settings for Ondo stay on the radio.
+
+## Troubleshooting
+
+**The installer finds no radio.** SSH has to be on, and radio and PC have to be on the same network. Otherwise start `install.ps1` with the address.
+
+**"Finding server" stays on the display.** Enter the address of the server on the web page under Network.
+
+**"Not approved yet".** Allow the radio in Music Assistant.
+
+**No sound with Snapcast.** Check in the server that the radio is not muted and that the stream uses FLAC or PCM.
+
+**The web page is gone.** The radio may have got a new address from your router. It shows it under Menu > Network. A fixed address in the router avoids this.
+
+**The radio does not start properly.** In this order:
+
+1. If Ondo crashes three times shortly after starting, the original user interface appears by itself.
+2. Switch the radio on and unplug it before two minutes have passed, three times in a row. The fourth time, the original user interface starts.
+   Remove the battery first, if there is one.
+3. Hold **Previous** while switching on: the radio starts the backup of the previous firmware.
+4. Hold **Plus** while switching on: factory reset. This also deletes Ondo, the Wi-Fi settings and the SSH access.
+
+Steps 3 and 4 only work when the radio was completely without power.

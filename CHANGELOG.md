@@ -1,0 +1,15 @@
+# Changes
+
+## 0.5.0 – 2026-12-25
+
+First public version.
+
+- **Statistics:** dropouts, buffer, Wi-Fi signal and sync deviation, with a chart of the last hour.
+- **Web page:** new layout, same as the App UI of my [snapclient](https://github.com/SupperCraft5000/snapclient) fork, in English and German.
+- **Language:** display, scripts and documentation are in English.
+
+Before that, not published:
+
+- **0.4.0:** installer for Windows, firmware update through the web page, automatic search for the Snapserver.
+- **0.3.x:** updates through the web page, name and logo, sound right after a restart.
+- **Earlier:** Snapcast and Sendspin, crossover, user interface, web server, Wi-Fi, bass and treble.

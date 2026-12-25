@@ -1,0 +1,99 @@
+# Technical notes
+
+Internally everything is called `snapradio` (paths, header, package format), because updates cannot rename it.
+Comments and names in the source code are in German.
+
+## Building
+
+Needs Windows, [PowerShell 7](https://aka.ms/powershell) and [Zig 0.17.1](https://ziglang.org/download/), unpacked into `toolchain\`. ffmpeg is optional, for the FLAC tests.
+
+```powershell
+.\build.ps1             # tests on the PC, then builds for the radio into build\
+.\build.ps1 -SkipTests
+```
+
+| Result | Purpose |
+|---|---|
+| `build\snapradio` | the program |
+| `build\ondo-<version>.update` | update for the web page |
+| `build\ondo-<version>-installer.zip` | installer for a PC |
+| `build\ondo-<version>-with-firmware.update` | update including the community firmware, only for your own radios |
+
+The last package contains files by Logitech. Do not publish it. The build downloads the firmware (16 MB) from SourceForge once and checks it.
+
+Updates are signed with Ed25519. The build creates the secret key `~\.ssh\snapradio_update` if it is missing and compiles the public key into the program.
+A radio therefore only accepts updates from whoever built its current version. With your own build, change over once with `install.ps1 <radio> -Force`.
+
+## Scripts for development
+
+```powershell
+.\ssh-key.ps1 192.168.1.20                  # once: sign in with a key
+.\fetch-alsa.ps1 192.168.1.20               # copy crossover and ALSA files to vom-radio\, not needed for building
+.\run.ps1 192.168.1.20 [snapserver]         # trial run from /tmp, ends after 5 minutes
+.\measure.ps1 192.168.1.20                  # read data; -Measure 10: clock and CPU; -Tone: quiet test tone
+.\install-manual.ps1 192.168.1.20 [-Remove] # install a build, or remove Ondo
+pwsh -NoProfile -File test\web\mock.ps1     # web page with sample data at http://localhost:8098/
+pwsh -NoProfile -File test\web\images.ps1   # pictures of this documentation
+```
+
+## Hardware and system
+
+- i.MX25, ARM926EJ-S (ARMv5TE, no FPU), 400 MHz, 64 MB RAM, 128 MB flash
+- Kernel 2.6.26.8-rt16, glibc 2.11.1, ALSA 1.0.18. No system calls newer than 2.6.26: `accept4`, `pipe2`, `epoll_create1`, `eventfd2`, `SOCK_CLOEXEC`.
+- Wi-Fi AR6002. The current Linux driver `ath6kl` does not support it, so the old kernel stays.
+- Framebuffer 240 x 640, 16 bit: portrait with two pages, the picture has to be rotated by 90 degrees.
+- Input: `event0` and `event1` are keys, `event2` the knobs. `REL_WHEEL` is the large knob, `REL_MISC` the volume knob; clockwise is negative.
+- Without an LMS the clock starts in 1970, so Ondo asks an NTP server.
+
+## Sound
+
+- Output always goes through ALSA `default` and `babydsp`, Logitech's crossover. `dac` or `hw` bypass it and can endanger the tweeter.
+- `babydsp` is a closed glibc library. This is why Ondo links dynamically against glibc and uses the ALSA library of the radio.
+- `babydsp` creates the control `Crossover` only when the device is opened. After a start, `weiche_anlegen()` opens it once without sound.
+- `Headphone Switch` reports the plug. To the speaker: first `Crossover` on, then `Endpoint` to speaker. To the headphones: the other way round.
+- 44.1 and 48 kHz run without resampling. The player follows the server clock by adding or dropping single frames.
+
+## Snapcast
+
+The Snapserver (0.35.0) may keep a dead connection after a power cut and then sends stream changes only to that one.
+`verwaist()` in `src/client.c` compares with the control interface (port 1705) and reconnects.
+
+## Sendspin
+
+- Found by mDNS or set by address, port 8927. Agreed format: 48 kHz, 16 bit, FLAC or PCM, so that titles change without a gap.
+- Encrypted with Noise `KKpsk2_25519_ChaChaPoly_SHA256`, checked against a test vector of [snow](https://github.com/mcginty/snow).
+- `/etc/snapradio.key` holds the identity, the pairing key and the paired servers. Keep it secret.
+- Pairing by text has not been tried with a real server.
+- Snapcast and Sendspin players cannot be in one group in Music Assistant.
+
+## Network
+
+- Ethernet (`eth0`) and Wi-Fi (`eth1`) have the same MAC address and must never be active at the same time.
+  `src/wlan.c` turns on Wi-Fi only after the cable has been missing for 4 s.
+- The web server runs on port 80. Changes need a header of their own and pass a check of `Origin` and `Host`, against requests from foreign web pages.
+
+## Installation, updates and the way back
+
+- Ondo lives in `/etc/snapradio` in the writable area. `/etc/init.d/rcS.local` starts it instead of the original interface. No original file is replaced.
+- It only starts on the system version noted in `system.version`.
+- `start.sh` watches the program. The file `frisch` marks a version that has not yet run for two minutes; until then `snapradio.alt` is the fallback.
+  A version that hangs without crashing counts as good after two minutes.
+- Packages are checked before anything is written. The firmware is written next to the running system, read back and then switched over in one step.
+  The old system stays as a backup.
+- The boot loader is never written. It has no automatic fallback, only the keys "Previous" (backup) and "Plus" (factory reset).
+
+## Measurements
+
+On one radio, connected by cable:
+
+- Crystal +18 ppm at 44.1 kHz, +15 ppm at 48 kHz
+- CPU about 32 % and 3.3 MB of memory with FLAC 48 kHz, bass filter, crossover and display (version 0.3).
+  The kernel's own counter (`top`) is useless here, `test/radio-test/last.c` measures it differently.
+- Deviation from the server clock mostly below 0.15 ms
+- Firmware update from 9.0.1 to 9.0.2 through the web page: 26 s plus restart
+
+Zig's own `memcpy` is 18 times slower on this processor than the one of glibc, so `src/speicher.c` redirects it.
+
+## Ideas
+
+Presets, cover art, progress of the title, time zone setting, Opus, WPS, own picture right after switching on.

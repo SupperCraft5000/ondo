@@ -1,0 +1,33 @@
+#!/bin/sh
+# Startet snapradio statt der alten Oberflaeche. Laeuft beim Einschalten kurz vor "/etc/init.d/squeezeplay start".
+# Die Ueberwachung traegt sich als "squeezeplay" ein: Dann startet das Original nicht, und der Watchdog hat, was er
+# erwartet. Ohne diese Datei startet das Radio wie frueher.
+B=${B:-/etc/snapradio}
+V=${V:-/etc/squeezeos.version}
+P=${P:-/var/run/squeezeplay.pid}
+
+# Eben kam eine neue Firmware dazu: Ab jetzt gilt Ondo fuer diese
+if [ -s $B/system.neu ] && diff $V $B/system.neu >/dev/null 2>&1; then mv $B/system.neu $B/system.version; fi
+
+# Nur in dem System, fuer das installiert wurde: So zeigt das Sicherungsabbild die alte Oberflaeche.
+if [ -x $B/snapradio ] && [ -r $B/start.sh ] && diff $V $B/system.version >/dev/null 2>&1; then
+	n=$(cat $B/versuche 2>/dev/null)
+	case "$n" in [0-9]) ;; *) n=0 ;; esac
+	if [ $n -ge 3 ]; then
+		# Dreimal hintereinander keine zwei Minuten gelaufen: dieses Mal die alte Oberflaeche,
+		# nach einem Update die vorige Fassung
+		rm -f $B/versuche
+		if [ -e $B/frisch ] && [ -s $B/snapradio.alt ]; then
+			mv $B/snapradio.alt $B/snapradio && rm -f $B/frisch
+			n=0
+		fi
+	fi
+	if [ $n -ge 3 ]; then
+		logger -t snapradio "failed to come up three times, starting the old user interface"
+	else
+		echo $((n + 1)) > $B/versuche
+		sync
+		B=$B P=$P /bin/sh $B/start.sh </dev/null >/dev/null 2>&1 &
+		echo $! > $P
+	fi
+fi

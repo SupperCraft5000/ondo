@@ -1,0 +1,141 @@
+# Runs the tests on the PC and builds the programs for the radio into build\. -SkipTests leaves the tests out.
+param([switch]$SkipTests)
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+$zig = '.\toolchain\zig-x86_64-windows-0.17.1\zig.exe'
+if (-not (Test-Path $zig)) { throw "Zig is missing: unpack 0.17.1 from https://ziglang.org/download/ into toolchain\" }
+New-Item -ItemType Directory -Force build | Out-Null
+$env:ZIG_GLOBAL_CACHE_DIR = Join-Path $PSScriptRoot 'build\zig-cache'
+$env:ZIG_LOCAL_CACHE_DIR = $env:ZIG_GLOBAL_CACHE_DIR
+function Bauen { & $zig cc -O2 -Wall -Wextra -Wno-c23-extensions @args; if ($LASTEXITCODE) { throw "Build failed: $args" } }
+
+# Embed the web page compressed
+$roh = [IO.File]::ReadAllBytes("$PSScriptRoot\src\web\seite.html")
+$aus = [IO.MemoryStream]::new()
+$gz = [IO.Compression.GZipStream]::new($aus, [IO.Compression.CompressionLevel]::SmallestSize)
+$gz.Write($roh, 0, $roh.Length)
+$gz.Dispose()
+[IO.File]::WriteAllBytes("$PSScriptRoot\build\seite.html.gz", $aus.ToArray())
+
+# Updates are signed. The secret key lives outside the project and is never overwritten.
+# If it gets lost, install.ps1 -Force (over SSH) puts a new one on the radio.
+$fassung = (Get-Content "$PSScriptRoot\VERSION" -Raw).Trim()
+$schluessel = Join-Path $HOME '.ssh\snapradio_update'
+if (-not (Test-Path $schluessel)) {
+    New-Item -ItemType Directory -Force (Split-Path $schluessel) | Out-Null
+    [IO.File]::WriteAllBytes($schluessel, [Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    Write-Host "New key for updates: $schluessel (please back it up)"
+}
+Bauen src/paket.c src/update.c src/fremd/monocypher/monocypher.c -o build/paket.exe
+$daten = & .\build\paket.exe daten $schluessel $fassung
+if ($LASTEXITCODE) { throw 'Key for updates cannot be read' }
+[IO.File]::WriteAllLines("$PSScriptRoot\build\update_daten.h", [string[]]$daten)
+
+$kern = 'client', 'netz', 'decoder', 'flac', 'player', 'zeitsync' | ForEach-Object { "src/$_.c" }
+
+$sendspin = 'src/sendspin/sendspin.c', 'src/sendspin/noise.c', 'src/sendspin/schluessel.c', 'src/sendspin/ws.c', 'src/sendspin/zeitfilter.c', 'src/fremd/monocypher/monocypher.c'
+
+if (-not $SkipTests) {
+    Bauen test/radio-test/messung_test.c -o build/messung_test.exe
+    & .\build\messung_test.exe
+    if ($LASTEXITCODE) { throw 'messung_test failed' }
+
+    if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+        Bauen test/client/flac_test.c src/flac.c src/decoder.c -o build/flac_test.exe
+        foreach ($stufe in 2, 8) {
+            ffmpeg -v error -y -f lavfi -i 'aevalsrc=0.5*sin(2*PI*440*t)|0.4*sin(2*PI*441*t)+0.2*random(0):s=44100:d=4' -sample_fmt s16 -compression_level $stufe build/t.flac
+            ffmpeg -v error -y -i build/t.flac -f s16le build/t.ref
+            & .\build\flac_test.exe build/t.flac build/t.raw
+            if ($LASTEXITCODE -or (Get-FileHash build/t.ref).Hash -ne (Get-FileHash build/t.raw).Hash) { throw "FLAC level $stufe is wrong" }
+        }
+        Remove-Item build/t.*
+    } else { Write-Warning 'ffmpeg is missing, FLAC test skipped' }
+
+    Bauen test/ui/ui_test.c src/ui/bild.c src/ui/oberflaeche.c src/ui/schrift_daten.c -o build/ui_test.exe
+    & .\build\ui_test.exe      # stores the pages as build/ui_*.ppm
+    if ($LASTEXITCODE) { throw 'ui_test failed' }
+
+    Bauen test/client/steuerung_test.c src/steuerung.c src/json.c src/netz.c -Wno-sign-compare -o build/steuerung_test.exe -lws2_32 -lpthread
+    & .\build\steuerung_test.exe
+    if ($LASTEXITCODE) { throw 'steuerung_test failed' }
+
+    Bauen test/client/einstellungen_test.c src/einstellungen.c src/player.c -o build/einstellungen_test.exe -lpthread
+    & .\build\einstellungen_test.exe
+    if ($LASTEXITCODE) { throw 'einstellungen_test failed' }
+
+    Bauen test/client/wlan_test.c src/wlan_lesen.c -o build/wlan_test.exe
+    & .\build\wlan_test.exe
+    if ($LASTEXITCODE) { throw 'wlan_test failed' }
+
+    Bauen test/client/statistik_test.c src/statistik.c -o build/statistik_test.exe
+    & .\build\statistik_test.exe
+    if ($LASTEXITCODE) { throw 'statistik_test failed' }
+
+    Bauen test/web/web_test.c src/web/web.c src/web/sha256.c src/einstellungen.c src/empfang.c src/update.c src/fremd/monocypher/monocypher.c -o build/web_test.exe -lpthread
+    & .\build\web_test.exe
+    if ($LASTEXITCODE) { throw 'web_test failed' }
+
+    Bauen -DNOISE_TEST test/sendspin/noise_test.c src/sendspin/noise.c src/fremd/monocypher/monocypher.c src/web/sha256.c -o build/noise_test.exe
+    & .\build\noise_test.exe
+    if ($LASTEXITCODE) { throw 'noise_test failed' }
+
+    Bauen -DNOISE_TEST -Wno-sign-compare test/sendspin/sendspin_test.c @sendspin src/web/sha256.c src/mdns.c src/json.c src/netz.c src/player.c src/decoder.c src/flac.c -o build/sendspin_test.exe -lws2_32 -lwinmm -lpthread
+    Bauen -Wno-sign-compare test/client/umzug_test.c @kern -o build/umzug_test.exe -lws2_32 -lwinmm -lpthread
+    Bauen -Wno-sign-compare test/client/sync_test.c @kern -o build/sync_test.exe -lws2_32 -lwinmm -lpthread
+    $flac = ''
+    if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+        & .\build\sendspin_test.exe roh build/m0.raw build/m1.raw
+        foreach ($i in 0, 1) { ffmpeg -v error -y -f s16le -ar 48000 -ac 2 -i build/m$i.raw -frame_size 1200 build/m$i.flac }
+        $flac = 'build/m0.flac build/m1.flac'
+    }
+    # ppm, jitter in ms, disturbance (1 = network jam, 2 = disconnect); they run at the same time, about 25 s
+    $faelle = '200 0 0', '-200 15 0', '50 40 0', '50 10 1', '50 10 2'
+    $jobs = 0..($faelle.Count - 1) | ForEach-Object {
+        Start-Process .\build\sync_test.exe -ArgumentList "$(17040 + $_) $($faelle[$_])" -NoNewWindow -PassThru `
+            -RedirectStandardOutput "build/sync$_.txt" -RedirectStandardError "build/sync$_.err"
+    }
+    # Sendspin: ppm, jitter in ms, disconnect
+    $faelle2 = '200 0 0', '-150 12 0', '50 0 1'
+    if ($flac) { $faelle2 += "100 0 0 $flac", "-100 5 1 $flac" }
+    $jobs += 0..($faelle2.Count - 1) | ForEach-Object {
+        Start-Process .\build\sendspin_test.exe -ArgumentList "$(17050 + $_) $($faelle2[$_])" -NoNewWindow -PassThru `
+            -RedirectStandardOutput "build/sync$($_ + 5).txt" -RedirectStandardError "build/sync$($_ + 5).err"
+    }
+    $jobs += Start-Process .\build\umzug_test.exe -ArgumentList 17060 -NoNewWindow -PassThru -RedirectStandardOutput build/synca.txt -RedirectStandardError build/synca.err
+    $jobs | Wait-Process -Timeout 60
+    $erg = Get-Content build/sync?.txt
+    $erg
+    if (@($erg -match '-> OK').Count -ne $faelle.Count + $faelle2.Count + 1) { throw 'sync_test failed' }
+    Remove-Item build/sync?.txt, build/sync?.err, build/m?.raw, build/m?.flac
+}
+
+# glibc 2.8 is the oldest version a radio may have
+$radio = '-target', 'arm-linux-gnueabi.2.8', '-mcpu=arm926ej_s', '-s', '-fno-sanitize=undefined',
+    '-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables'
+Bauen @radio test/radio-test/radio-test.c src/alsa.c -o build/radio-test -ldl -lrt -lm
+Bauen @radio test/radio-test/last.c -o build/last -lrt
+Bauen @radio test/radio-test/kosten.c src/speicher.c src/decoder.c src/flac.c src/player.c src/fremd/monocypher/monocypher.c -o build/kosten -ldl -lrt -lpthread
+Bauen @radio src/main.c src/speicher.c src/update.c src/empfang.c src/firmware.c src/web/web.c src/web/web_server.c src/web/sha256.c src/einstellungen.c src/statistik.c src/wlan.c src/wlan_lesen.c src/mdns.c @sendspin src/alsa.c src/ausgabe_alsa.c src/json.c src/steuerung.c src/uhr.c src/ui/geraet.c src/ui/bild.c src/ui/oberflaeche.c src/ui/schrift_daten.c @kern -o build/snapradio -ldl -lrt -lpthread
+# Ondo alone, for the web page of any radio with Ondo
+& .\build\paket.exe bauen $schluessel $fassung build/snapradio "build/ondo-$fassung.update"
+if ($LASTEXITCODE) { throw 'Update package not built' }
+
+# Installer for a PC: everything install.ps1 needs
+$zip = "$PSScriptRoot\build\ondo-$fassung-installer.zip"
+$inhalt = "$PSScriptRoot\build\installer\ondo-$fassung"
+if (Test-Path "$PSScriptRoot\build\installer") { Remove-Item -Recurse -Force "$PSScriptRoot\build\installer" }
+New-Item -ItemType Directory "$inhalt\build", "$inhalt\radio" | Out-Null
+Copy-Item 'Install Ondo.cmd', install.ps1, ssh-options.ps1, firmware.ps1, LICENSE, THIRD-PARTY.md $inhalt
+Copy-Item -Recurse licenses $inhalt
+Copy-Item build\snapradio "$inhalt\build"
+Copy-Item radio\* "$inhalt\radio"
+Compress-Archive -Force $inhalt $zip
+Remove-Item -Recurse -Force "$PSScriptRoot\build\installer"
+
+# Ondo together with the community firmware (Ondo 0.4.0 or later). The web page only sends what the radio needs.
+# For your own radios: the firmware contains files by Logitech, so do not publish this package.
+. .\firmware.ps1
+$teile = Get-FirmwareTeile (Join-Path $PSScriptRoot 'build\firmware')
+& .\build\paket.exe gesamt $schluessel $fassung build/snapradio "build/ondo-$fassung-with-firmware.update" $teile.Kern $teile.Wurzel $teile.Version
+if ($LASTEXITCODE) { throw 'Update package not built' }
+Get-Item build/snapradio, "build/ondo-$fassung*" | Select-Object Name, Length

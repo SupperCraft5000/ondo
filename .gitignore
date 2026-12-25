@@ -1,4 +1,4 @@
-# --- Geheimnisse / lokale Konfiguration ---
+# --- Secrets, local settings ---
 .env
 .env.*
 !.env.example
@@ -7,12 +7,12 @@
 *.pfx
 secrets.*
 
-# --- Betriebssystem ---
+# --- Operating system ---
 Thumbs.db
 desktop.ini
 .DS_Store
 
-# --- Editoren ---
+# --- Editors ---
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
@@ -44,10 +44,16 @@ node_modules/
 .next/
 .nuxt/
 
-# --- Build-Ausgaben ---
+# --- Build output ---
 dist/
 build/
 out/
 bin/
 obj/
 coverage/
+
+# --- Project ---
+toolchain/
+# Files from the radio, some of them by Logitech: do not redistribute
+vom-radio/
+.claude/
