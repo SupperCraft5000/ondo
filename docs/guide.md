@@ -28,6 +28,15 @@ If the search does not find the radio, start the installer with its address:
 .\install.ps1 192.168.1.20
 ```
 
+### Firmware file
+
+The community firmware is not part of the Ondo release, because it contains files by Logitech that may not be passed on.
+The installer downloads it by itself when the radio needs it, and checks it. If the PC has no internet access, download it elsewhere:
+
+- [baby_9.0.2_r17164.zip](https://sourceforge.net/projects/lmsclients/files/squeezeos/baby_9.0.2_r17164.zip/download) from the Lyrion project,
+  MD5 `eee9fe620a381d60f289b2a7ab0cde75`
+- Put it, still zipped, into the folder `toolchain\firmware` next to `install.ps1`. Create the folder if it is missing.
+
 A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/getting-started/migrate-from-uesr/) first.
 
 ## On the radio
