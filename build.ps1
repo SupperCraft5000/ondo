@@ -120,22 +120,52 @@ Bauen @radio src/main.c src/speicher.c src/update.c src/empfang.c src/firmware.c
 & .\build\paket.exe bauen $schluessel $fassung build/snapradio "build/ondo-$fassung.update"
 if ($LASTEXITCODE) { throw 'Update package not built' }
 
-# Installer for a PC: everything install.ps1 needs
-$zip = "$PSScriptRoot\build\ondo-$fassung-installer.zip"
-$inhalt = "$PSScriptRoot\build\installer\ondo-$fassung"
-if (Test-Path "$PSScriptRoot\build\installer") { Remove-Item -Recurse -Force "$PSScriptRoot\build\installer" }
-New-Item -ItemType Directory "$inhalt\build", "$inhalt\radio" | Out-Null
-Copy-Item 'Install Ondo.cmd', install.ps1, ssh-options.ps1, firmware.ps1, LICENSE, THIRD-PARTY.md $inhalt
-Copy-Item -Recurse licenses $inhalt
-Copy-Item build\snapradio "$inhalt\build"
-Copy-Item radio\* "$inhalt\radio"
-Compress-Archive -Force $inhalt $zip
-Remove-Item -Recurse -Force "$PSScriptRoot\build\installer"
-
 # Ondo together with the community firmware (Ondo 0.4.0 or later). The web page only sends what the radio needs.
 # For your own radios: the firmware contains files by Logitech, so do not publish this package.
 . .\firmware.ps1
 $teile = Get-FirmwareTeile (Join-Path $PSScriptRoot 'build\firmware')
 & .\build\paket.exe gesamt $schluessel $fassung build/snapradio "build/ondo-$fassung-with-firmware.update" $teile.Kern $teile.Wurzel $teile.Version
 if ($LASTEXITCODE) { throw 'Update package not built' }
+$paket = "$PSScriptRoot\build\ondo-$fassung-with-firmware.update"
+
+# Its beginning (signed header and Ondo) may be published. full-update.ps1 adds the firmware on the PC of the user.
+$n = 344 + (Get-Item build/snapradio).Length
+$d = [byte[]]::new($n)
+$f = [IO.File]::OpenRead($paket)
+try { $f.ReadExactly($d, 0, $n) } finally { $f.Dispose() }
+[IO.File]::WriteAllBytes("$PSScriptRoot\build\full-update.head", $d)
+$summe = (Get-FileHash $paket -Algorithm SHA256).Hash
+Set-Content "$PSScriptRoot\build\full-update.head.sha256" $summe
+
+# Installer for a PC: everything install.ps1 and full-update.ps1 need
+$zip = "$PSScriptRoot\build\ondo-$fassung-installer.zip"
+$inhalt = "$PSScriptRoot\build\installer\ondo-$fassung"
+if (Test-Path "$PSScriptRoot\build\installer") { Remove-Item -Recurse -Force "$PSScriptRoot\build\installer" }
+New-Item -ItemType Directory "$inhalt\build", "$inhalt\radio" | Out-Null
+Copy-Item 'Install Ondo.cmd', 'Make Full Update.cmd', install.ps1, full-update.ps1, VERSION, ssh-options.ps1, firmware.ps1, LICENSE, THIRD-PARTY.md $inhalt
+Copy-Item -Recurse licenses $inhalt
+Copy-Item build\snapradio, build\full-update.head, build\full-update.head.sha256 "$inhalt\build"
+Copy-Item radio\* "$inhalt\radio"
+
+# Try it from there: the result has to be the same file. Nothing by Logitech may stay in the installer.
+New-Item -ItemType Directory "$inhalt\toolchain\firmware" | Out-Null
+Copy-Item (Get-FirmwareZip) "$inhalt\toolchain\firmware"
+& "$inhalt\full-update.ps1" -NoWindow | Out-Null
+$fertig = "$inhalt\ondo-$fassung-with-firmware.update"
+if ((Get-FileHash $fertig -Algorithm SHA256).Hash -ne $summe) { throw 'full-update.ps1 failed' }
+Remove-Item $fertig
+Remove-Item -Recurse -Force "$inhalt\toolchain"
+if ((Get-ChildItem -Recurse -File $inhalt | Measure-Object Length -Sum).Sum -gt 2MB) { throw 'The installer contains too much' }
+Compress-Archive -Force $inhalt $zip
+Remove-Item -Recurse -Force "$PSScriptRoot\build\installer"
+
+# packages\ is a Git repository of its own on this PC, without a remote (optional): it keeps every full package
+if (Test-Path packages\.git) {
+    Copy-Item $paket packages
+    git -C packages add -A
+    git -C packages diff --cached --quiet
+    if ($LASTEXITCODE) { git -C packages commit -q -m "Ondo $fassung with firmware $($fw.Name -replace '^baby_')" }
+    if ($LASTEXITCODE) { throw 'Full package not committed' }
+    Write-Host "Full package in packages\: $(git -C packages log -1 --format='%h %s')"
+}
 Get-Item build/snapradio, "build/ondo-$fassung*" | Select-Object Name, Length

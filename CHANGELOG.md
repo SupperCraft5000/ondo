@@ -1,5 +1,10 @@
 # Changes
 
+## 0.5.1 – 2026-12-25
+
+- **Full update:** `Make Full Update.cmd` in the installer puts Ondo and the community firmware into one update file.
+- Ondo itself is unchanged.
+
 ## 0.5.0 – 2026-12-25
 
 First public version.

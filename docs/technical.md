@@ -19,7 +19,12 @@ Needs Windows, [PowerShell 7](https://aka.ms/powershell) and [Zig 0.17.1](https:
 | `build\ondo-<version>-installer.zip` | installer for a PC |
 | `build\ondo-<version>-with-firmware.update` | update including the community firmware, only for your own radios |
 
-The last package contains files by Logitech. Do not publish it. The build downloads the firmware (16 MB) from SourceForge once and checks it.
+The last package contains files by Logitech. Do not publish it. Only its header is signed, and the header holds the checksums of the firmware.
+So the installer carries just the beginning of the package (`build\full-update.head`), and `full-update.ps1` appends the firmware on the PC of the user.
+The build checks that both files are identical.
+
+To keep every full package on your PC, run `git init packages` once. The build then commits it there. The folder is ignored by this repository.
+ The build downloads the firmware (16 MB) from SourceForge once and checks it.
 
 Updates are signed with Ed25519. The build creates the secret key `~\.ssh\snapradio_update` if it is missing and compiles the public key into the program.
 A radio therefore only accepts updates from whoever built its current version. With your own build, change over once with `install.ps1 <radio> -Force`.

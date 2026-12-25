@@ -94,6 +94,7 @@ while (-not $Radio) {
 }
 if ((Get-Ondo $Radio) -and -not $Force) {
     Write-Host "$Radio already runs Ondo. Updates go through its web page, which opens now."
+    Write-Host 'For Ondo and the firmware in one file: start "Make Full Update.cmd".'
     Start-Process "http://$Radio/"
     exit 0
 }

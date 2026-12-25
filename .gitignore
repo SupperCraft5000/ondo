@@ -57,3 +57,8 @@ toolchain/
 # Files from the radio, some of them by Logitech: do not redistribute
 vom-radio/
 .claude/
+
+# Full packages with firmware: only on this PC, never publish
+packages/
+*.update
+*.update.part

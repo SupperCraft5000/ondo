@@ -31,7 +31,7 @@ If the search does not find the radio, start the installer with its address:
 ### Firmware file
 
 The community firmware is not part of the Ondo release, because it contains files by Logitech that may not be passed on.
-The installer downloads it by itself when the radio needs it, and checks it. If the PC has no internet access, download it elsewhere:
+`Install Ondo.cmd` and `Make Full Update.cmd` download it by themselves and check it. If the PC has no internet access, download it elsewhere:
 
 - [baby_9.0.2_r17164.zip](https://sourceforge.net/projects/lmsclients/files/squeezeos/baby_9.0.2_r17164.zip/download) from the Lyrion project,
   MD5 `eee9fe620a381d60f289b2a7ab0cde75`
@@ -98,6 +98,18 @@ Forgotten? Choose Menu > Network > Clear web password on the radio.
 
 1. Download `ondo-<version>.update` from the [latest release](https://github.com/SupperCraft5000/ondo/releases/latest).
 2. On the web page, open System, choose the file and confirm.
+
+### Ondo and firmware in one file
+
+If the radio still has an older firmware 9.x, this updates both in one go. The radio needs Ondo 0.4.0 or later.
+
+1. Unpack `ondo-<version>-installer.zip` and double-click `Make Full Update.cmd`.
+   It downloads the firmware from its official source, checks it and makes `ondo-<version>-with-firmware.update`.
+2. On the web page, open System, choose this file and confirm. Do not switch the radio off until it has restarted.
+
+The page only sends what the radio needs. Keep the file to yourself, because it contains files by Logitech.
+
+### Good to know
 
 Settings are kept. The radio only accepts signed files. If a new version crashes three times within its first two minutes, the previous one comes back.
 
