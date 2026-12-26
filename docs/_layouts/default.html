@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="{{ page.lang | default: site.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ page.title | escape }}</title>
+<meta name="description" content="{{ page.description | default: site.description | escape }}">
+<link rel="canonical" href="{{ page.url | replace: 'index.html', '' | absolute_url }}">
+{% if site.google_site_verification != "" %}<meta name="google-site-verification" content="{{ site.google_site_verification }}">
+{% endif %}{% if page.kind != "text" %}<link rel="alternate" hreflang="en" href="{{ '/' | absolute_url }}">
+<link rel="alternate" hreflang="de" href="{{ '/de/' | absolute_url }}">
+<link rel="alternate" hreflang="x-default" href="{{ '/' | absolute_url }}">
+{% endif %}<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ondo">
+<meta property="og:title" content="{{ page.title | escape }}">
+<meta property="og:description" content="{{ page.description | default: site.description | escape }}">
+<meta property="og:url" content="{{ page.url | replace: 'index.html', '' | absolute_url }}">
+<meta property="og:image" content="{{ '/img/hero.jpg' | absolute_url }}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{ '/img/icon.svg' | relative_url }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ '/style.css' | relative_url }}">
+{% if page.kind != "text" %}<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Ondo","applicationCategory":"MultimediaApplication","operatingSystem":"Logitech Squeezebox Radio","description":{{ page.description | jsonify }},"url":{{ '/' | absolute_url | jsonify }},"image":{{ '/img/hero.jpg' | absolute_url | jsonify }},"downloadUrl":"https://github.com/SupperCraft5000/ondo/releases/latest","license":"https://github.com/SupperCraft5000/ondo/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
+</script>
+{% endif %}</head>
+<body>
+<header class="top">
+<a class="logo" href="{{ '/' | relative_url }}"><img src="{{ '/img/icon.svg' | relative_url }}" width="32" height="32" alt="">Ondo</a>
+<nav>
+{% if page.lang == "de" %}<a href="{{ '/guide.html' | relative_url }}">Anleitung (englisch)</a>
+<a href="https://github.com/SupperCraft5000/ondo">GitHub</a>
+<a href="{{ '/' | relative_url }}" hreflang="en" lang="en">English</a>
+{% else %}<a href="{{ '/guide.html' | relative_url }}">Guide</a>
+<a href="{{ '/technical.html' | relative_url }}">Technical notes</a>
+<a href="https://github.com/SupperCraft5000/ondo">GitHub</a>
+<a href="{{ '/de/' | relative_url }}" hreflang="de" lang="de">Deutsch</a>
+{% endif %}</nav>
+</header>
+{% if page.kind == "text" %}<main class="text">
+{{ content }}
+</main>{% else %}{{ content }}{% endif %}
+<footer>
+{% if page.lang == "de" %}<p>Ondo ist ein Hobbyprojekt, die Installation geschieht auf eigenes Risiko. Es gehört nicht zu Logitech, Lyrion, Snapcast oder Music Assistant.</p>
+{% else %}<p>Ondo is a hobby project. You install it at your own risk. Not affiliated with Logitech, Lyrion, Snapcast or Music Assistant.</p>
+{% endif %}<p><a href="https://github.com/SupperCraft5000/ondo/blob/main/LICENSE">No-AI-Training Copyleft License 1.0</a></p>
+</footer>
+</body>
+</html>

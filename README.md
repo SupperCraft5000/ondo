@@ -7,7 +7,7 @@ through [Sendspin](https://github.com/Sendspin/spec), for [Music Assistant](http
 It needs no Lyrion Music Server or Logitech Media Server (LMS), so an old Squeezebox Radio stays useful without one.
 The boot loader, the kernel and the Wi-Fi driver of the radio stay as they are.
 
-Version 0.9, see [changes](CHANGELOG.md).
+Version 0.9, see [changes](CHANGELOG.md). Project page: [suppercraft5000.github.io/ondo](https://suppercraft5000.github.io/ondo/)
 
 | [![Ondo web page with statistics of the Squeezebox Radio: dropouts, buffer, Wi-Fi signal](docs/img/home.jpg)](docs/guide.md#web-page) | [![Web page with network settings for Snapserver, Music Assistant and Wi-Fi](docs/img/network.jpg)](docs/guide.md#web-page) | [![Ondo menus on the display of the Squeezebox Radio](docs/img/display.jpg)](docs/guide.md#on-the-radio) |
 |---|---|---|
@@ -25,6 +25,7 @@ The pictures show the real pages with sample data.
 - Display in English or German, clock with a choice of time zones
 - Web page in English and German with all settings, statistics of the last hour and an optional password
 - Ethernet and Wi-Fi
+- Battery pack: shows the charge, warns in time and switches the radio off properly
 - Signed updates through the browser. If a new version keeps crashing, the previous one comes back.
 
 ## Installation
@@ -40,7 +41,7 @@ Details, updates and the way back: [user guide](docs/guide.md).
 
 ## Known limits
 
-- Not tested yet: headphones, long-term sync with other players in one group, and the installation from firmware 7.x or 8.x.
+- Not tested yet: headphones, long-term sync with other players in one group, an empty battery, the installer on a real Linux PC, and the installation from firmware 7.x or 8.x.
 - The radio's Wi-Fi is 2.4 GHz only and set to the US region, so channels 12 and 13 are probably missing.
 - No Opus. Set the Snapcast stream to FLAC or PCM.
 - A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/getting-started/migrate-from-uesr/) first.

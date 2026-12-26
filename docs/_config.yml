@@ -1,0 +1,27 @@
+# Project page on GitHub Pages: https://suppercraft5000.github.io/ondo/
+title: Ondo
+description: Snapcast and Music Assistant player for the Logitech Squeezebox Radio, without Logitech Media Server.
+url: https://suppercraft5000.github.io
+baseurl: /ondo
+lang: en
+# Code from Google Search Console (method "HTML tag", only the value of content)
+google_site_verification: ""
+plugins:
+  - jekyll-sitemap
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+defaults:
+  - scope: {path: ""}
+    values: {layout: default}
+  - scope: {path: img}
+    values: {sitemap: false}
+  - scope: {path: guide.md}
+    values:
+      title: "Ondo user guide: install Snapcast on the Squeezebox Radio"
+      description: "How to install Ondo on a Logitech Squeezebox Radio from Windows or Linux, connect it to Snapcast or Music Assistant, update it and remove it again."
+      kind: text
+  - scope: {path: technical.md}
+    values:
+      title: "Ondo technical notes: Squeezebox Radio hardware, sound, Snapcast"
+      description: "How Ondo works on the Logitech Squeezebox Radio: building it, hardware and system, sound, Snapcast, Sendspin, updates and measurements."
+      kind: text

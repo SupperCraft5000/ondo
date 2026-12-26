@@ -84,7 +84,7 @@ Open the address that the radio shows under Menu > Network. The page works on ph
 
 - **Home:** state, statistics, playback and volume
 - **Sound:** bass, treble and volume limits
-- **Display:** brightness, standby, player view, language and time zone of the display
+- **Display:** brightness, standby, player view, language (for the display and this page) and time zone. The button at the top right changes the language in this browser only
 - **Keys:** stations for the preset keys
 - **Network:** name, server, Wi-Fi, pairing with Music Assistant
 - **System:** update, password, restart, reset settings

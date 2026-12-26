@@ -1,0 +1,57 @@
+---
+lang: de
+title: "Ondo: Squeezebox Radio mit Snapcast und Music Assistant"
+description: "Kostenlose Software, die das Logitech Squeezebox Radio zum Multiroom-Player für Snapcast, Music Assistant und Home Assistant macht. Ohne Logitech Media Server."
+---
+<main>
+<section class="band hero">
+<svg viewBox="0 0 1200 180" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120C150 20 250 20 400 100S650 180 800 100 1050 20 1200 90" fill="none" stroke="#5dcaa5" stroke-opacity=".45" stroke-width="3"/><path d="M0 140C150 50 250 50 400 118S650 185 800 118 1050 50 1200 112" fill="none" stroke="#5dcaa5" stroke-opacity=".22" stroke-width="2"/></svg>
+<div>
+<h1>Das Squeezebox Radio mit Snapcast und Music Assistant nutzen</h1>
+<p>Ondo ist kostenlose Software für das Logitech Squeezebox Radio. Es spielt im Takt mit deinen anderen Lautsprechern und braucht keinen Lyrion oder Logitech Media Server (LMS).</p>
+<div class="acts"><a class="go" href="https://github.com/SupperCraft5000/ondo/releases/latest">Ondo herunterladen</a><a href="{{ '/guide.html' | relative_url }}" hreflang="en">Anleitung lesen (englisch)</a></div>
+</div>
+<figure><img class="screen" src="{{ '/img/screen-cover.png' | relative_url }}" width="640" height="480" alt="Display des Squeezebox Radios mit Ondo: Cover, Titel, Interpret und Lautstärke"></figure>
+</section>
+<section class="band">
+<h2>Was Ondo kann</h2>
+<div class="list">
+<div><h3>Musik in mehreren Räumen</h3><p>Spielt synchron über Snapcast oder über Sendspin mit Music Assistant und Home Assistant. Umschalten geht im Menü.</p></div>
+<div><h3>Stationstasten</h3><p>Die sechs Tasten starten Radiosender und Playlists aus Music Assistant.</p></div>
+<div><h3>Einstellen im Browser</h3><p>Alles auf einer Webseite des Radios, mit Statistik zu Aussetzern, Puffer und WLAN-Signal.</p></div>
+<div><h3>Originaler Klangweg</h3><p>Nutzt die Frequenzweiche von Logitech. Bass, Höhen und eigene Obergrenzen für Lautsprecher und Kopfhörer.</p></div>
+<div><h3>Akku</h3><p>Zeigt den Ladestand, warnt rechtzeitig und schaltet das Radio sauber aus.</p></div>
+<div><h3>Sichere Updates</h3><p>Signiert und im Browser eingespielt. Stürzt eine neue Version immer wieder ab, kommt die vorige zurück.</p></div>
+</div>
+</section>
+<section class="band alt">
+<h2>Drei Ansichten während der Wiedergabe</h2>
+<div class="three">
+<figure><img class="screen" src="{{ '/img/screen-cover.png' | relative_url }}" width="640" height="480" loading="lazy" alt="Player-Ansicht mit Albumcover"><figcaption>Cover, aus Music Assistant</figcaption></figure>
+<figure><img class="screen" src="{{ '/img/screen-ring.png' | relative_url }}" width="640" height="480" loading="lazy" alt="Player-Ansicht mit Lautstärkering"><figcaption>Ring mit der Lautstärke</figcaption></figure>
+<figure><img class="screen" src="{{ '/img/screen-bars.png' | relative_url }}" width="640" height="480" loading="lazy" alt="Player-Ansicht mit Klangbalken"><figcaption>Klangbalken, die sich zur Musik bewegen</figcaption></figure>
+</div>
+</section>
+<section class="band two">
+<div>
+<h2>Installation unter Windows oder Linux</h2>
+<ol class="steps">
+<li>Das ZIP mit dem Installer herunterladen und entpacken.</li>
+<li>Am Radio SSH einschalten: Einstellungen &gt; Erweitert &gt; Remote Login.</li>
+<li>Windows: <code>Install Ondo.cmd</code> doppelklicken. Linux: <code>sh install.sh</code> ausführen.</li>
+<li>Das Passwort eingeben, das am Radio steht. Danach startet Ondo.</li>
+</ol>
+<p>Ältere Radios mit Firmware 7.x oder 8.x brauchen einen Schritt mehr. Die <a href="{{ '/guide.html' | relative_url }}#installing" hreflang="en">Anleitung</a> erklärt ihn und auch, wie du Ondo wieder entfernst.</p>
+</div>
+<figure><img src="{{ '/img/network.jpg' | relative_url }}" width="1600" height="900" loading="lazy" alt="Webseite des Radios mit Einstellungen für Server, WLAN und Updates"><figcaption>Die Webseite des Radios mit Beispieldaten, auch auf Deutsch</figcaption></figure>
+</section>
+<section class="band alt">
+<h2>Fragen</h2>
+<dl>
+<dt>Geht das Squeezebox Radio ohne Logitech Media Server?</dt><dd>Ja. Mit Ondo spielt es direkt von einem Snapserver oder von Music Assistant. Der LMS, heute Lyrion Music Server, ist nicht nötig.</dd>
+<dt>Funktioniert es mit Home Assistant?</dt><dd>Ja, über Music Assistant. Am Radio Sendspin wählen und das Radio dann in Music Assistant erlauben.</dd>
+<dt>Läuft Ondo auf Squeezebox Touch, Boom, Controller oder Classic?</dt><dd>Nein, nur auf dem Squeezebox Radio. Der Installer prüft das Gerät.</dd>
+<dt>Komme ich zur originalen Software zurück?</dt><dd>Ja. Die Anleitung beschreibt, <a href="{{ '/guide.html' | relative_url }}#removing-ondo" hreflang="en">wie du Ondo entfernst</a>.</dd>
+</dl>
+</section>
+</main>

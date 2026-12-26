@@ -5,6 +5,7 @@
 - **Battery:** radios with the battery pack show the charge on the display and on the web page, and whether it is charging.
 - **Battery:** Ondo warns below 10 %. When the battery is empty, it asks for the power supply and switches the radio off properly after two minutes.
 - **Battery:** no update below 20 % without the power supply.
+- **Web page:** it now uses the language set on the radio. The button at the top right still changes it for one browser.
 - **Linux:** the installer now also works from a Linux PC: `sh install.sh`.
 - **Wi-Fi:** the connection stays up when Ondo restarts, for example after an update. Before, the radio signed in again, was gone for about half a minute and could get another address.
 
