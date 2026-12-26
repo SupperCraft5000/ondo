@@ -163,7 +163,7 @@ $zip = "$PSScriptRoot\build\ondo-$fassung-installer.zip"
 $inhalt = "$PSScriptRoot\build\installer\ondo-$fassung"
 if (Test-Path "$PSScriptRoot\build\installer") { Remove-Item -Recurse -Force "$PSScriptRoot\build\installer" }
 New-Item -ItemType Directory "$inhalt\build", "$inhalt\radio" | Out-Null
-Copy-Item 'Install Ondo.cmd', 'Make Full Update.cmd', install.ps1, full-update.ps1, VERSION, ssh-options.ps1, firmware.ps1, LICENSE, THIRD-PARTY.md $inhalt
+Copy-Item 'Install Ondo.cmd', 'Make Full Update.cmd', install.sh, full-update.sh, firmware.sh, install.ps1, full-update.ps1, VERSION, ssh-options.ps1, firmware.ps1, LICENSE, THIRD-PARTY.md $inhalt
 Copy-Item -Recurse licenses $inhalt
 Copy-Item build\snapradio, build\full-update.head, build\full-update.head.sha256 "$inhalt\build"
 Copy-Item radio\* "$inhalt\radio"
@@ -175,7 +175,13 @@ Copy-Item (Get-FirmwareZip) "$inhalt\toolchain\firmware"
 $fertig = "$inhalt\ondo-$fassung-with-firmware.update"
 if ((Get-FileHash $fertig -Algorithm SHA256).Hash -ne $summe) { throw 'full-update.ps1 failed' }
 Remove-Item $fertig
-Remove-Item -Recurse -Force "$inhalt\toolchain"
+# The same for Linux, with the shell that comes with Git
+$sh = Join-Path (Split-Path (Split-Path (Get-Command git).Source)) 'bin\sh.exe'
+if (Test-Path $sh) {
+    & $sh "$inhalt/full-update.sh" | Out-Null
+    if ($LASTEXITCODE -or (Get-FileHash $fertig -Algorithm SHA256).Hash -ne $summe) { throw 'full-update.sh failed' }
+    Remove-Item $fertig
+} else { Write-Warning 'sh is missing, full-update.sh not tested' }Remove-Item -Recurse -Force "$inhalt\toolchain"
 if ((Get-ChildItem -Recurse -File $inhalt | Measure-Object Length -Sum).Sum -gt 2MB) { throw 'The installer contains too much' }
 Compress-Archive -Force $inhalt $zip
 Remove-Item -Recurse -Force "$PSScriptRoot\build\installer"

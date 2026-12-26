@@ -150,8 +150,20 @@ static void einschalten(int id)
     wpa_ok("REASSOCIATE");
 }
 
-static void ausschalten(int kabel_da)
+/* Nach einem Neustart des Programms (Update, neue Einstellungen) steht die Verbindung meist noch. Neu anmelden wuerde
+   sie trennen und eine neue Adresse holen: eine halbe Minute ohne Musik. */
+static int schon_verbunden(const char *ssid)
 {
+    char b[1024], z[64];
+    if (dhcp(WLAN_PID, 0) || wpa("STATUS", b, sizeof b)) return 0;
+    wlan_feld(b, "wpa_state", z, sizeof z);
+    if (strcmp(z, "COMPLETED")) return 0;
+    wlan_feld(b, "ssid", z, sizeof z);
+    if (strcmp(z, ssid)) return 0;
+    return wlan_feld(b, "ip_address", z, sizeof z) != 0;
+}
+
+static void ausschalten(int kabel_da){
     static const char *const leer[] = {"/sbin/ifconfig", "eth1", "0.0.0.0", NULL};
     fprintf(stderr, "Wi-Fi off\n");
     dhcp(WLAN_PID, SIGTERM);
@@ -260,7 +272,7 @@ void *wlan_thread(void *arg)
     const char *const holen[] = {"/sbin/udhcpc", "-R", "-a", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
                                         "-H", *w->dhcp_name ? w->dhcp_name : "ondo", "-s", "/etc/network/udhcpc_action", NULL};
     static char b[16384];
-    int aktiv = 0, id = -1, geaendert = 1, gesperrt = 0, fehler = 0;
+    int aktiv = 0, id = -1, geaendert = 1, gesperrt = 0, fehler = 0, erstes = 1;
     int alt = -1;                   /* >= 0: id ist ein neues Netz auf Probe, alt das bisherige */
     char altname[33] = "", gemeldet[32] = "";
     int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
@@ -322,6 +334,8 @@ void *wlan_thread(void *arg)
             geaendert = 0;
         }
         if (da) kabel_t = t;
+        if (erstes && !aktiv && id >= 0 && !da && schon_verbunden(ssid)) { aktiv = 1; fprintf(stderr, "Wi-Fi: still connected\n"); }
+        erstes = 0;
         if (!aktiv && id >= 0 && t - kabel_t > KABEL_WEG_S * 1000000LL) { einschalten(id); aktiv = 1; }
         else if (aktiv && (da || id < 0)) { ausschalten(da); aktiv = 0; }
 

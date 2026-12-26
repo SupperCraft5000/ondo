@@ -9,7 +9,7 @@
 
 ## Installing
 
-You need a Windows PC with [PowerShell 7](https://aka.ms/powershell) on the same network as the radio. Connect the radio to its power supply.
+You need a PC on the same network as the radio: Windows with [PowerShell 7](https://aka.ms/powershell), or [Linux](#linux). Connect the radio to its power supply.
 
 1. Download `ondo-<version>-installer.zip` from the [latest release](https://github.com/SupperCraft5000/ondo/releases/latest) and unpack it.
 2. On the radio, open Settings > Advanced > Remote Login and switch on SSH. The radio shows a password.
@@ -28,14 +28,25 @@ If the search does not find the radio, start the installer with its address:
 .\install.ps1 192.168.1.20
 ```
 
-### Firmware file
+### Linux
 
+The same ZIP works on Linux. Open a terminal in the unpacked folder and run:
+
+```sh
+sh install.sh
+```
+
+If the search does not find the radio, add its address: `sh install.sh 192.168.1.20`. `sh full-update.sh` does the same as `Make Full Update.cmd`.
+The scripts need `ssh`, `curl`, `tar` and `unzip`, and `ip` and `ping` for the search. Do not run them as root.
+They have not been tried on a real Linux PC yet, only with the Unix shell of Git for Windows.
+
+### Firmware file
 The community firmware is not part of the Ondo release, because it contains files by Logitech that may not be passed on.
-`Install Ondo.cmd` and `Make Full Update.cmd` download it by themselves and check it. If the PC has no internet access, download it elsewhere:
+The installer and `Make Full Update.cmd` download it by themselves and check it. If the PC has no internet access, download it elsewhere:
 
 - [baby_9.0.2_r17164.zip](https://sourceforge.net/projects/lmsclients/files/squeezeos/baby_9.0.2_r17164.zip/download) from the Lyrion project,
   MD5 `eee9fe620a381d60f289b2a7ab0cde75`
-- Put it, still zipped, into the folder `toolchain\firmware` next to `install.ps1`. Create the folder if it is missing.
+- Put it, still zipped, into the folder `toolchain/firmware` next to `install.ps1` and `install.sh`. Create the folder if it is missing.
 
 A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/getting-started/migrate-from-uesr/) first.
 
@@ -126,7 +137,7 @@ The web page tells you when there is a new version. For this, your browser asks 
 
 If the radio still has an older firmware 9.x, this updates both in one go. The radio needs Ondo 0.4.0 or later.
 
-1. Unpack `ondo-<version>-installer.zip` and double-click `Make Full Update.cmd`.
+1. Unpack `ondo-<version>-installer.zip` and double-click `Make Full Update.cmd` (Linux: `sh full-update.sh`).
    It downloads the firmware from its official source, checks it and makes `ondo-<version>-with-firmware.update`.
 2. On the web page, open System, choose this file and confirm. Do not switch the radio off until it has restarted.
 
@@ -153,7 +164,7 @@ After the next restart, the original user interface is back. Your settings for O
 
 ## Troubleshooting
 
-**The installer finds no radio.** SSH has to be on, and radio and PC have to be on the same network. Otherwise start `install.ps1` with the address.
+**The installer finds no radio.** SSH has to be on, and radio and PC have to be on the same network. Otherwise start `install.ps1` or `install.sh` with the address.
 
 **"Finding server" stays on the display.** Enter the address of the server on the web page under Network.
 

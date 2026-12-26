@@ -7,7 +7,7 @@ through [Sendspin](https://github.com/Sendspin/spec), for [Music Assistant](http
 It needs no Lyrion Music Server or Logitech Media Server (LMS), so an old Squeezebox Radio stays useful without one.
 The boot loader, the kernel and the Wi-Fi driver of the radio stay as they are.
 
-Version 0.8, see [changes](CHANGELOG.md).
+Version 0.9, see [changes](CHANGELOG.md).
 
 | [![Ondo web page with statistics of the Squeezebox Radio: dropouts, buffer, Wi-Fi signal](docs/img/home.jpg)](docs/guide.md#web-page) | [![Web page with network settings for Snapserver, Music Assistant and Wi-Fi](docs/img/network.jpg)](docs/guide.md#web-page) | [![Ondo menus on the display of the Squeezebox Radio](docs/img/display.jpg)](docs/guide.md#on-the-radio) |
 |---|---|---|
@@ -29,11 +29,11 @@ The pictures show the real pages with sample data.
 
 ## Installation
 
-You need a Squeezebox Radio, a Windows PC with [PowerShell 7](https://aka.ms/powershell) on the same network, and a Snapserver or Music Assistant.
+You need a Squeezebox Radio, a PC on the same network (Windows with [PowerShell 7](https://aka.ms/powershell), or Linux), and a Snapserver or Music Assistant.
 
 1. Download `ondo-<version>-installer.zip` from the [latest release](https://github.com/SupperCraft5000/ondo/releases/latest) and unpack it.
 2. On the radio, switch on SSH: Settings > Advanced > Remote Login.
-3. Double-click `Install Ondo.cmd`. It finds the radio and asks once for the password that the radio shows.
+3. Windows: double-click `Install Ondo.cmd`. Linux: run `sh install.sh` in the unpacked folder. It finds the radio and asks once for the password that the radio shows.
 4. Only if the radio still has firmware 7.x or 8.x: confirm the software update on the radio when the installer says so.
 
 Details, updates and the way back: [user guide](docs/guide.md).
