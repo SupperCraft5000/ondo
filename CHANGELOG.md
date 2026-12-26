@@ -2,6 +2,7 @@
 
 ## 0.8.0 – 2026-12-26
 
+- **License:** Ondo is now under the [No-AI-Training Copyleft License 1.0](LICENSE). Working on the code with AI tools is allowed, using it to train AI models is not. Versions up to 0.7.1 stay under the GPL-3.0.
 - **Preset keys:** the keys 1 to 6 start a radio station or playlist from Music Assistant. Assign them on the web page under Keys. This needs an access key from Music Assistant.
 - **Time zone:** 32 places to choose from, on the radio under Menu, System, or on the web page under Display. Daylight saving time changes by itself.
 - **New versions:** the web page tells you when there is a new version on GitHub. Your browser asks, not the radio. Turn it off under System.
