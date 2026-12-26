@@ -1,14 +1,15 @@
-# Ondo
+# Ondo: Snapcast and Music Assistant on the Logitech Squeezebox Radio
 
-![Ondo on a Squeezebox Radio](docs/img/hero.jpg)
+![Logitech Squeezebox Radio running Ondo as a Snapcast and Sendspin player](docs/img/hero.jpg)
 
-Ondo (Esperanto for "wave") turns the Logitech Squeezebox Radio into a client for [Snapcast](https://github.com/badaix/snapcast) or
-[Sendspin](https://github.com/Sendspin/spec) (Music Assistant). It needs no Lyrion or Logitech Media Server.
+Ondo (Esperanto for "wave") turns the Logitech Squeezebox Radio into a multiroom player for [Snapcast](https://github.com/badaix/snapcast) or,
+through [Sendspin](https://github.com/Sendspin/spec), for [Music Assistant](https://www.music-assistant.io/) and Home Assistant.
+It needs no Lyrion Music Server or Logitech Media Server (LMS), so an old Squeezebox Radio stays useful without one.
 The boot loader, the kernel and the Wi-Fi driver of the radio stay as they are.
 
 Version 0.5, see [changes](CHANGELOG.md).
 
-| [![Statistics](docs/img/home.jpg)](docs/guide.md#web-page) | [![Settings](docs/img/network.jpg)](docs/guide.md#web-page) | [![Display](docs/img/display.jpg)](docs/guide.md#on-the-radio) |
+| [![Ondo web page with statistics of the Squeezebox Radio: dropouts, buffer, Wi-Fi signal](docs/img/home.jpg)](docs/guide.md#web-page) | [![Web page with network settings for Snapserver, Music Assistant and Wi-Fi](docs/img/network.jpg)](docs/guide.md#web-page) | [![Ondo menus on the display of the Squeezebox Radio](docs/img/display.jpg)](docs/guide.md#on-the-radio) |
 |---|---|---|
 | Statistics: dropouts, buffer, signal | Everything set up in the browser | New user interface on the display |
 
@@ -43,6 +44,20 @@ Details, updates and the way back: [user guide](docs/guide.md).
 - A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/getting-started/migrate-from-uesr/) first.
 
 Ondo is a hobby project. You install it at your own risk.
+
+## Questions
+
+**Can the Squeezebox Radio be used without Logitech Media Server?**
+Yes. With Ondo it plays directly from a Snapserver or from Music Assistant. LMS, now called Lyrion Music Server, is not needed.
+
+**Does it work with Home Assistant?**
+Yes, through Music Assistant: choose Sendspin on the radio, then allow the radio in Music Assistant.
+
+**Does it run on the Squeezebox Touch, Boom, Controller or Classic?**
+No, only on the Squeezebox Radio. The installer checks the device.
+
+**Can I go back to the normal Squeezebox software?**
+Yes, see [removing Ondo](docs/guide.md#removing-ondo).
 
 ## Documentation
 
