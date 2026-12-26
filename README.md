@@ -70,4 +70,11 @@ Comments and names in the source code are in German.
 
 ## License
 
-[GNU GPL 3](LICENSE). [Third-party material](THIRD-PARTY.md). Not affiliated with Logitech, Lyrion, Snapcast or Music Assistant.
+Copyright (C) 2026 SupperCraft5000
+
+Licensed under the No-AI-Training Copyleft License 1.0, see [LICENSE](LICENSE).
+You may use, modify and share the code, including with AI tools. Using it to train AI models is prohibited.
+Third-party components keep their own licenses.
+Earlier versions were released under the GPL-3.0.
+
+[Third-party material](THIRD-PARTY.md). Not affiliated with Logitech, Lyrion, Snapcast or Music Assistant.

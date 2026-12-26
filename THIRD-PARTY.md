@@ -1,6 +1,6 @@
 # Third-party material
 
-Ondo itself is licensed under the [GNU GPL 3](LICENSE).
+Ondo itself is licensed under the [No-AI-Training Copyleft License 1.0](LICENSE).
 
 | Part | Where | License |
 |---|---|---|
