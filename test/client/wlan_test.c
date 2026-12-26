@@ -47,6 +47,11 @@ int main(void)
         PRUEFE(!netz_datei(alt, name, neu, 100) && !netz_datei(alt, "", neu, sizeof neu));
         PRUEFE(!dhcp_name("", name) && !*name);
     }
+    {
+        static const char gut[] = "ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n", nullen[165] = {0};
+        PRUEFE(wlan_datei_ok(gut, sizeof gut - 1) && !wlan_datei_ok(gut, sizeof gut));
+        PRUEFE(!wlan_datei_ok(nullen, sizeof nullen) && !wlan_datei_ok("", 0) && !wlan_datei_ok("network={\n", 10));
+    }
     srand(1);
     for (i = 0; i < 300000; i++) {          /* verfaelschte Antworten */
         int l = rand() % (int)sizeof scan, m;

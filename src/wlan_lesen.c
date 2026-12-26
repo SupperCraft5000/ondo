@@ -143,6 +143,11 @@ int netz_datei(const char *z, const char *name, char *b, size_t n)
     return gefunden;
 }
 
+int wlan_datei_ok(const char *a, size_t n)
+{
+    return !memchr(a, 0, n) && enthaelt(a, a + n, "ctrl_interface=");
+}
+
 int wlan_eingabe_ok(const char *ssid, const char *k)
 {
     size_t n = strlen(ssid), l = strlen(k);

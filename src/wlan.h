@@ -38,5 +38,7 @@ int wlan_gespeichert(const char *liste, int nur, char ssid[33], int *gesperrt);
 int dhcp_name(const char *mac, char b[16]);
 /* /etc/network/interfaces mit "hostname name" fuer eth0. 1 = b enthaelt die neue Datei, 0 = nichts zu tun */
 int netz_datei(const char *alt, const char *name, char *b, size_t n);
+/* 0 = Inhalt von wpa_supplicant.conf ist zerstoert, z. B. voller Nullbytes */
+int wlan_datei_ok(const char *inhalt, size_t n);
 int wlan_eingabe_ok(const char *ssid, const char *schluessel);
 #endif

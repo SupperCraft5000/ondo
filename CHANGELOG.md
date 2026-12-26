@@ -4,6 +4,7 @@
 
 - **Network name:** the radio reports to the router as `ondo-` plus the last six digits of its MAC address. With a cable, this applies after the next restart of the radio.
 - **Restart:** restarting from the menu or the web page no longer counts as a failed start. Three restarts in quick succession used to bring up the original user interface.
+- **Wi-Fi:** unplugging the radio shortly after saving a network could destroy the Wi-Fi file. After that, neither searching nor joining worked. The file is now written safely, and Ondo repairs a damaged one when it starts.
 - **Wi-Fi:** without a cable, the radio keeps the previous network until the new one works. If the new one does not work within 75 seconds, it returns to the previous one.
 - **Wi-Fi:** the radio shows "Not found" when the network cannot be found, and logs each step of joining.
 

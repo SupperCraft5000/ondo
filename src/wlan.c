@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #define WPA "/var/run/wpa_supplicant/eth1"
+#define WPA_DATEI "/etc/wpa_supplicant.conf"
 #define LAN_PID "/var/run/udhcpc.eth0.pid"
 #define WLAN_PID "/var/run/udhcpc.eth1.pid"
 #define PROBE_S 75                  /* so lange darf ein neues Netz brauchen, sonst zurueck zum alten */
@@ -163,7 +164,8 @@ static void ausschalten(int kabel_da)
 static int datei_schreiben(void)
 {
     int i = wpa_ok("SAVE_CONFIG");
-    chmod("/etc/wpa_supplicant.conf", 0600);
+    chmod(WPA_DATEI, 0600);
+    sync();                         /* wpa_supplicant sichert nicht: nach einem Stromausfall waere die Datei voller Nullen */
     return i;
 }
 
@@ -205,6 +207,33 @@ static int anlegen(const char *ssid, const char *schluessel)
     return id;
 }
 
+/* Ist die Datei durch einen Stromausfall zerstoert, oeffnet wpa_supplicant keinen Steueranschluss, und es gibt weder
+   Suche noch Verbindung. Dann mit dem Auslieferungszustand neu anfangen; das gespeicherte Netz ist ohnehin weg. */
+static void wpa_reparieren(void)
+{
+    static const char *const neu_starten[] = {"/bin/sh", "-c",
+        "killall wpa_cli wpa_supplicant; sleep 1; /usr/sbin/wpa_supplicant -B -Dwext -ieth1 -c" WPA_DATEI " && sleep 1 && "
+        "/usr/sbin/wpa_cli -B -a/etc/network/wpa_action", NULL};
+    static const char neu[] = WPA_DATEI ".neu";
+    char a[8192];
+    FILE *f = fopen(WPA_DATEI, "r");
+    size_t n = 0;
+    int schlecht;
+    if (f) {
+        n = fread(a, 1, sizeof a - 1, f);
+        if (ferror(f)) { fclose(f); return; }
+        fclose(f);
+    }
+    a[n] = 0;
+    if (wlan_datei_ok(a, n)) return;
+    if (!(f = fopen(neu, "w"))) return;
+    schlecht = fputs("update_config=1\nctrl_interface=/var/run/wpa_supplicant\n", f) < 0 || fflush(f) || fsync(fileno(f));
+    if (fclose(f) || schlecht || chmod(neu, 0600) || rename(neu, WPA_DATEI)) { unlink(neu); return; }
+    sync();
+    fprintf(stderr, "The Wi-Fi file was damaged and has been reset\n");
+    rufen(neu_starten);
+}
+
 /* Name fuer die Adresse ueber das Kabel. ifup liest ihn beim naechsten Start des Radios */
 static void kabel_name(const char *name)
 {
@@ -237,6 +266,7 @@ void *wlan_thread(void *arg)
     int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
 
     kabel_name(w->dhcp_name);
+    wpa_reparieren();
     while (!*w->ende) {
         static char ssid[33];
         char neu[33], schluessel[64], zustand[32];
