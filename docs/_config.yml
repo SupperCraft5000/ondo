@@ -5,7 +5,7 @@ url: https://suppercraft5000.github.io
 baseurl: /ondo
 lang: en
 # Code from Google Search Console (method "HTML tag", only the value of content)
-google_site_verification: ""
+google_site_verification: "ShoCon9TsT3a9gVXx0CZARyXcCYmoQeKxAUlZa9gxjE"
 plugins:
   - jekyll-sitemap
   - jekyll-relative-links
@@ -13,6 +13,8 @@ plugins:
 defaults:
   - scope: {path: ""}
     values: {layout: default}
+  - scope: {path: googlef99edb1065ddf707.html}
+    values: {sitemap: false}
   - scope: {path: img}
     values: {sitemap: false}
   - scope: {path: guide.md}
