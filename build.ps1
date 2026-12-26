@@ -159,7 +159,8 @@ if ((Get-ChildItem -Recurse -File $inhalt | Measure-Object Length -Sum).Sum -gt 
 Compress-Archive -Force $inhalt $zip
 Remove-Item -Recurse -Force "$PSScriptRoot\build\installer"
 
-# packages\ is a Git repository of its own on this PC, without a remote (optional): it keeps every full package
+# packages\ is a Git repository of its own (optional): it keeps every full package. With a remote called origin it is
+# pushed there too. That has to be a private server: the firmware may not be published, so GitHub is refused.
 if (Test-Path packages\.git) {
     Copy-Item $paket packages
     git -C packages add -A
@@ -167,5 +168,16 @@ if (Test-Path packages\.git) {
     if ($LASTEXITCODE) { git -C packages commit -q -m "Ondo $fassung with firmware $($fw.Name -replace '^baby_')" }
     if ($LASTEXITCODE) { throw 'Full package not committed' }
     Write-Host "Full package in packages\: $(git -C packages log -1 --format='%h %s')"
+    $ziel = git -C packages config --get remote.origin.url
+    if ($ziel -match 'github\.com') { Write-Warning 'packages\ is not pushed: the firmware must not go to GitHub' }
+    elseif ($ziel) {
+        foreach ($versuch in 1, 2) {
+            git -C packages -c credential.interactive=false push -q origin HEAD
+            if (-not $LASTEXITCODE) { break }
+        }
+        if ($LASTEXITCODE) { Write-Warning 'Full package committed but not pushed, the next build tries again' }
+        else { Write-Host 'Full package pushed' }
+    }
+    $global:LASTEXITCODE = 0
 }
 Get-Item build/snapradio, "build/ondo-$fassung*" | Select-Object Name, Length

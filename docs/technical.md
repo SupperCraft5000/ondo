@@ -23,7 +23,7 @@ The last package contains files by Logitech. Do not publish it. Only its header 
 So the installer carries just the beginning of the package (`build\full-update.head`), and `full-update.ps1` appends the firmware on the PC of the user.
 The build checks that both files are identical.
 
-To keep every full package on your PC, run `git init packages` once. The build then commits it there. The folder is ignored by this repository.
+To keep every full package on your PC, run `git init packages` once. The build then commits it there. If that repository has a remote called `origin`, the build also pushes to it. Use only a private server of your own for that, because the firmware may not be published. The folder is ignored by this repository.
  The build downloads the firmware (16 MB) from SourceForge once and checks it.
 
 Updates are signed with Ed25519. The build creates the secret key `~\.ssh\snapradio_update` if it is missing and compiles the public key into the program.
