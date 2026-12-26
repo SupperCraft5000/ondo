@@ -205,17 +205,38 @@ static int anlegen(const char *ssid, const char *schluessel)
     return id;
 }
 
+/* Name fuer die Adresse ueber das Kabel. ifup liest ihn beim naechsten Start des Radios */
+static void kabel_name(const char *name)
+{
+    static const char datei[] = "/etc/network/interfaces", neu[] = "/etc/network/interfaces.neu";
+    char a[4096], b[4096];
+    FILE *f = fopen(datei, "r");
+    size_t n;
+    int schlecht;
+    if (!f) return;
+    n = fread(a, 1, sizeof a, f);
+    fclose(f);
+    if (n >= sizeof a) return;
+    a[n] = 0;
+    if (!netz_datei(a, name, b, sizeof b) || !(f = fopen(neu, "w"))) return;
+    schlecht = fputs(b, f) < 0 || fflush(f) || fsync(fileno(f));
+    if (fclose(f) || schlecht || chmod(neu, 0644) || rename(neu, datei)) { unlink(neu); return; }
+    sync();
+    fprintf(stderr, "Network name for the cable: %s\n", name);
+}
+
 void *wlan_thread(void *arg)
 {
-    static const char *const holen[] = {"/sbin/udhcpc", "-R", "-a", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
-                                        "-H", "SqueezeboxRadio", "-s", "/etc/network/udhcpc_action", NULL};
     struct wlan *w = arg;
+    const char *const holen[] = {"/sbin/udhcpc", "-R", "-a", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
+                                        "-H", *w->dhcp_name ? w->dhcp_name : "ondo", "-s", "/etc/network/udhcpc_action", NULL};
     static char b[16384];
     int aktiv = 0, id = -1, geaendert = 1, gesperrt = 0, fehler = 0;
     int alt = -1;                   /* >= 0: id ist ein neues Netz auf Probe, alt das bisherige */
     char altname[33] = "", gemeldet[32] = "";
     int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
 
+    kabel_name(w->dhcp_name);
     while (!*w->ende) {
         static char ssid[33];
         char neu[33], schluessel[64], zustand[32];

@@ -124,6 +124,10 @@ int main(int argc, char **argv)
         steuerung.ende = uhr.ende = &player.beendet;
         geraet = (struct geraet){&player, &steuerung, &uhr, !sendspin ? *e.server ? e.server : "Snapserver" : *e.sendspin ? e.sendspin : "Music Assistant", &web, VERSION, &wlan, 0, &e, pfad, gelesen && einst_gleich(&e, &datei)};
         wlan.ende = &player.beendet;
+        {
+            char m[32];
+            if (!mac_lesen(m, sizeof m)) dhcp_name(m, wlan.dhcp_name);
+        }
         web.e = e;
         schluessel_token(&schluessel, web.kopplung);
         web.tun = geraet_auftrag;

@@ -74,6 +74,7 @@ The Snapserver (0.35.0) may keep a dead connection after a power cut and then se
 ## Network
 
 - Ethernet (`eth0`) and Wi-Fi (`eth1`) have the same MAC address and must never be active at the same time.
+  Both report to the DHCP server as `ondo-` plus the last six digits of that address. For the cable, Ondo adds a `hostname` line to `/etc/network/interfaces`.
   `src/wlan.c` turns on Wi-Fi only after the cable has been missing for 4 s.
 - The web server runs on port 80. Changes need a header of their own and pass a check of `Origin` and `Host`, against requests from foreign web pages.
 

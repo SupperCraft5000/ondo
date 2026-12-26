@@ -32,6 +32,21 @@ int main(void)
     PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n0\tHeim\tany\t[DISABLED]\n", 4, ssid, &g) == -1 && !*ssid);
     PRUEFE(wlan_eingabe_ok("Heim", "12345678") && wlan_eingabe_ok("Heim", "") && !wlan_eingabe_ok("Heim", "1234567") && !wlan_eingabe_ok("", "12345678"));
     PRUEFE(!wlan_eingabe_ok("Heim", "1234567ü") && !wlan_eingabe_ok("Hei\nm", ""));
+    {
+        /* Netzwerkdatei der Firmware 9.0.2 */
+        static const char kopf[] = "auto lo\niface lo inet loopback\nauto eth0\niface eth0 inet dhcp\n", rest[] = "\tscript /etc/network/udhcpc_action\nmapping eth1\n\tscript /etc/network/if_mapping\niface Heim inet dhcp\n\thostname bleibt\n";
+        char alt[600], neu[600], soll[600], name[16];
+        PRUEFE(dhcp_name("00:04:20:AB:cd:01", name) && !strcmp(name, "ondo-abcd01"));
+        snprintf(alt, sizeof alt, "%s%s", kopf, rest);
+        snprintf(soll, sizeof soll, "%s\thostname ondo-abcd01\n%s", kopf, rest);
+        PRUEFE(netz_datei(alt, name, neu, sizeof neu) == 1 && !strcmp(neu, soll));
+        PRUEFE(!netz_datei(soll, name, neu, sizeof neu));
+        snprintf(alt, sizeof alt, "%s\thostname altername\n%s", kopf, rest);
+        PRUEFE(netz_datei(alt, name, neu, sizeof neu) == 1 && !strcmp(neu, soll));
+        PRUEFE(!netz_datei("iface eth0 inet static\n\taddress 1.2.3.4\n", name, neu, sizeof neu));
+        PRUEFE(!netz_datei(alt, name, neu, 100) && !netz_datei(alt, "", neu, sizeof neu));
+        PRUEFE(!dhcp_name("", name) && !*name);
+    }
     srand(1);
     for (i = 0; i < 300000; i++) {          /* verfaelschte Antworten */
         int l = rand() % (int)sizeof scan, m;

@@ -12,6 +12,7 @@ struct wlan_netz { char ssid[33]; int staerke, art; };      /* staerke 1..4 */
 struct wlan {
     pthread_mutex_t m;
     volatile int *ende;
+    char dhcp_name[16];             /* so meldet sich das Radio beim Router: ondo- und das Ende der MAC-Adresse */
     /* Ergebnis */
     struct wlan_netz netze[WLAN_MAX];
     int anzahl, sucht;
@@ -33,5 +34,9 @@ int wlan_liste(const char *scan, struct wlan_netz *n, int max);
 int wlan_feld(const char *status, const char *name, char *b, size_t n);
 /* Erstes gespeichertes Netz aus LIST_NETWORKS, mit nur >= 0 genau dieses: Nummer oder -1 */
 int wlan_gespeichert(const char *liste, int nur, char ssid[33], int *gesperrt);
+/* "ondo-abcd01" aus "00:04:20:ab:cd:01"; 0 = keine MAC-Adresse */
+int dhcp_name(const char *mac, char b[16]);
+/* /etc/network/interfaces mit "hostname name" fuer eth0. 1 = b enthaelt die neue Datei, 0 = nichts zu tun */
+int netz_datei(const char *alt, const char *name, char *b, size_t n);
 int wlan_eingabe_ok(const char *ssid, const char *schluessel);
 #endif

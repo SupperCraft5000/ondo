@@ -101,6 +101,48 @@ int wlan_gespeichert(const char *z, int nur, char ssid[33], int *gesperrt)
     return -1;
 }
 
+int dhcp_name(const char *mac, char b[16])
+{
+    char h[13];
+    int n = 0;
+    for (; *mac && n < 12; mac++) if (hex(*mac) >= 0) h[n++] = (char)(*mac >= 'A' && *mac <= 'F' ? *mac | 32 : *mac);
+    h[n] = 0;
+    *b = 0;
+    if (n < 12) return 0;
+    snprintf(b, 16, "ondo-%s", h + 6);
+    return 1;
+}
+
+int netz_datei(const char *z, const char *name, char *b, size_t n)
+{
+    static const char kopf[] = "iface eth0 inet dhcp";
+    size_t l = 0;
+    int drin = 0, gefunden = 0, neu = 0;
+    if (!*name || strlen(z) + strlen(name) + 16 > n) return 0;
+    while (*z) {
+        const char *ende = z + strcspn(z, "\n"), *w = z + strspn(z, " \t");
+        size_t k = (size_t)(ende - z);
+        if (w == z && k) drin = 0;              /* neuer Abschnitt beginnt am Zeilenanfang */
+        if (drin && !strncmp(w, "hostname", 8) && (w[8] == ' ' || w[8] == '\t')) {
+            /* Zwei hostname-Zeilen nimmt ifup nicht an: die alte faellt weg */
+            const char *v = w + 8 + strspn(w + 8, " \t");
+            if ((size_t)(ende - v) == strlen(name) && !memcmp(v, name, strlen(name)) && !neu) return 0;
+            z = *ende ? ende + 1 : ende;
+            continue;
+        }
+        memcpy(b + l, z, k);
+        l += k;
+        b[l++] = '\n';
+        if (!gefunden && k == sizeof kopf - 1 && !memcmp(z, kopf, k)) {
+            gefunden = drin = 1;
+            l += (size_t)sprintf(b + l, "\thostname %s\n", name);
+        }
+        z = *ende ? ende + 1 : ende;
+    }
+    b[l] = 0;
+    return gefunden;
+}
+
 int wlan_eingabe_ok(const char *ssid, const char *k)
 {
     size_t n = strlen(ssid), l = strlen(k);
