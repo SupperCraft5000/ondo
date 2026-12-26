@@ -1,5 +1,10 @@
 # Changes
 
+## 0.7.0 – 2026-12-26
+
+- **Player:** three views to choose from: sound bars that move with the music, cover, or a ring that shows the volume. Choose under Menu, System, or on the web page under Display.
+- **Covers** come from Music Assistant through Sendspin. With Snapcast, the cover view shows the logo.
+
 ## 0.6.0 – 2026-12-26
 
 - **Language:** the display speaks English or German. Choose it on the radio under Menu, System, or on the web page under Display.

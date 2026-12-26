@@ -75,6 +75,62 @@ void bild_logo(struct bild *b, int mx, int my, int r, uint16_t ring, uint16_t we
     }
 }
 
+void bild_verlauf(struct bild *b, uint16_t oben, uint16_t unten)
+{
+    static const uint8_t raster[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};    /* gegen sichtbare Stufen */
+    int x, y;
+    for (y = 0; y < BILD_H_; y++) {
+        int g = BILD_H_ - 1 - y, n = BILD_H_ - 1;
+        int r = ((oben >> 11) * g + (unten >> 11) * y) * 16 / n, gr = ((oben >> 5 & 63) * g + (unten >> 5 & 63) * y) * 16 / n,
+            bl = ((oben & 31) * g + (unten & 31) * y) * 16 / n;
+        uint16_t f[4];
+        for (x = 0; x < 4; x++) {
+            int d = raster[y & 3][x];
+            f[x] = (uint16_t)((r + d) >> 4 << 11 | (gr + d) >> 4 << 5 | (bl + d) >> 4);
+        }
+        for (x = 0; x < BILD_B; x++) b->p[y][x] = f[x & 3];
+    }
+}
+
+/* Winkel im Uhrzeigersinn ab oben in 1/16 Grad, -2880..2880; Fehler unter 0,3 Grad */
+static int winkel(int x, int y)
+{
+    int ax = x < 0 ? -x : x, ay = y < 0 ? -y : y, k = ax < ay ? ax : ay, g = ax < ay ? ay : ax, z, w;
+    if (!g) return 0;
+    z = k * 1024 / g;
+    w = (720 * z + z * (1024 - z) / 1024 * 251) / 1024;
+    if (ax > ay) w = 1440 - w;
+    if (y > 0) w = 2880 - w;
+    return x < 0 ? -w : w;
+}
+
+void bild_bogen(struct bild *b, int mx, int my, int r, int dicke, int prozent, uint16_t voll, uint16_t leer)
+{
+    int i, j, k, aussen = 64 * r * r, innen = 64 * (r - dicke) * (r - dicke), ende = -2240 + 4480 * prozent / 100;
+    for (j = -r; j < r; j++) for (i = -r; i < r; i++) {
+        int d = 4 * ((2 * i + 1) * (2 * i + 1) + (2 * j + 1) * (2 * j + 1)) * 4, a = 0, w, n;
+        if (d > aussen + 200 * r || d < innen - 200 * r) continue;
+        for (k = 0; k < 16; k++) {
+            int x = 8 * i + 2 * (k & 3) + 1, y = 8 * j + 2 * (k >> 2) + 1;
+            d = x * x + y * y;
+            a += d <= aussen && d >= innen;
+        }
+        w = winkel(2 * i + 1, 2 * j + 1);
+        n = (2240 - (w < 0 ? -w : w)) * r / 57 + 8;     /* Rest bis zum Ende des Bogens in 1/16 Punkt, geglaettet */
+        if (n <= 0 || !a) continue;
+        punkt(b, mx + i, my + j, leer, (unsigned)(a * (n > 16 ? 16 : n) / 16));
+        n = (ende - w) * r / 57 + 8;
+        if (prozent > 0 && n > 0) punkt(b, mx + i, my + j, voll, (unsigned)(a * (n > 16 ? 16 : n) / 16));
+    }
+}
+
+void bild_kopie(struct bild *b, int x, int y, int n, const uint16_t *p)
+{
+    int i, j;
+    for (j = 0; j < n; j++) for (i = 0; i < n; i++)
+        if (x + i >= 0 && x + i < BILD_B && y + j >= 0 && y + j < BILD_H_) b->p[y + j][x + i] = p[j * n + i];
+}
+
 static unsigned utf8(const char **t)
 {
     const unsigned char *p = (const unsigned char *)*t;

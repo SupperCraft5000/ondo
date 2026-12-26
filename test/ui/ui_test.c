@@ -31,8 +31,18 @@ static void foto(const char *name)
     }
     fclose(f);
 }
+static void toene(int hz, int staerke, uint8_t *h)     /* Dreieckswelle bei 12 kHz */
+{
+    static int16_t s[PROBE];
+    int i;
+    for (i = 0; i < PROBE; i++) { int p = i * hz * 4 / 12 % 4000; s[i] = (int16_t)((p < 2000 ? p - 1000 : 3000 - p) * staerke / 1000); }
+    klangbild(s, h);
+}
+static int hoechster(const uint8_t *h) { int i, k = 0; for (i = 1; i < BALKEN; i++) if (h[i] > h[k]) k = i; return k; }
 int main(void)
 {
+    static uint16_t bild[COVER * COVER];
+    uint8_t h[BALKEN], h2[BALKEN];
     struct modell m;
     int i;
     ui_neu(&u, tun, NULL);
@@ -114,7 +124,7 @@ int main(void)
     m = u.m; m.kopfhoerer = 0; ui_modell(&u, &m, t);
     /* Deutsch: am Radio umstellen, dann alle Seiten; Titel bleiben, wie sie sind */
     taste(E_HEIM); taste(E_DRUECKEN); for (i = 0; i < 9; i++) taste(E_RECHTS);
-    taste(E_DRUECKEN); taste(E_RECHTS); taste(E_RECHTS); taste(E_DRUECKEN); foto("h_sprache");
+    taste(E_DRUECKEN); taste(E_RECHTS); taste(E_RECHTS); taste(E_RECHTS); taste(E_DRUECKEN); foto("h_sprache");
     taste(E_RECHTS); PRUEFE(a_letzte == A_SPRACHE && a_wert == 1); taste(E_ZURUECK); PRUEFE(u.m.sprache == SPRACHE_EN);
     taste(E_DRUECKEN); taste(E_RECHTS); taste(E_DRUECKEN); PRUEFE(u.m.sprache == SPRACHE_DE); foto("de_1");
     for (i = 0; i < 9; i++) taste(E_RECHTS);
@@ -129,12 +139,37 @@ int main(void)
     m.titel[0] = 0; m.kopfhoerer = 1; m.verbunden = 0; ui_modell(&u, &m, t); foto("de_a"); warte(61); foto("de_b");
     m.firmware = 43; ui_modell(&u, &m, t); foto("de_c");
     m.firmware = 0; m.kopfhoerer = 0; m.verbunden = 1; ui_modell(&u, &m, t); taste(E_HEIM);
+    /* Klangbalken: Stille bleibt unten, hohe Toene liegen rechts, leise ist kleiner als laut */
+    toene(440, 0, h); for (i = 0; i < BALKEN; i++) PRUEFE(!h[i]);
+    toene(100, 20000, h); PRUEFE(hoechster(h) == 2 && h[2] > 80);
+    toene(1000, 20000, h); toene(1000, 1000, h2); PRUEFE(hoechster(h) == 14 && h[14] > h2[14] + 30 && h2[14] > 20);
+    toene(4000, 20000, h); PRUEFE(hoechster(h) >= 20);
+    /* Ansichten: mit und ohne Titel, mit und ohne Cover */
+    for (i = 0; i < COVER * COVER; i++) { int x = i % COVER, y = i / COVER, d = (x - 95) * (x - 95) + (y - 45) * (y - 45);
+        bild[i] = d < 400 ? FARBE(250, 214, 150) : y > 100 ? FARBE(24, 48, 66) : FARBE(28 + y * 3 / 2, 48 + y / 2, 92); }
+    u.cover = bild;
+    m = u.m; m.sprache = SPRACHE_EN; m.spielt = m.verbunden = 1; m.stumm = 0; m.laut = 34; strcpy(m.titel, "Morning at the Lake"); strcpy(m.interpret, "Sample Orchestra");
+    for (i = 0; i < BALKEN; i++) h[i] = (uint8_t)(88 - i * 2 - (i * i * 7 + i * 13) % 37);
+    for (m.ansicht = 0; m.ansicht < 3; m.ansicht++) {
+        static const char *const n[] = {"p_cover", "p_ring", "p_bars"}, *const o[] = {"p_cover2", "p_ring2", "p_bars2"}, *const l[] = {"p_cover3", "p_ring3", "p_bars3"};
+        struct modell x = m;
+        x.cover = 1; x.quelle = m.ansicht == ANSICHT_COVER ? QUELLE_SENDSPIN : QUELLE_SNAPCAST; ui_modell(&u, &x, t); taste(E_HEIM);
+        PRUEFE(ui_bewegt(&u) == (m.ansicht == ANSICHT_BALKEN));
+        ui_balken(&u, h, &b); ui_balken(&u, h, &b); foto(n[m.ansicht]);
+        x.cover = 0; x.titel[0] = x.interpret[0] = 0; ui_modell(&u, &x, t); foto(o[m.ansicht]);
+        strcpy(x.titel, "Donaudampfschifffahrtsgesellschaftskapitän und eine recht lange Fortsetzung"); strcpy(x.interpret, "Ein Orchester mit einem sehr langen Namen"); x.stumm = 1;
+        ui_modell(&u, &x, t); foto(l[m.ansicht]);
+    }
+    m.ansicht = ANSICHT_BALKEN; m.stumm = 1; ui_modell(&u, &m, t);
+    for (i = 0; i < 12 && ui_bewegt(&u); i++) ui_balken(&u, h, &b);
+    PRUEFE(i > 1 && i < 12);                                /* laeuft aus und kommt zur Ruhe */
     /* Zufallsbedienung darf nicht abstuerzen, Werte bleiben im Rahmen */
     srand(1);
     for (i = 0; i < 200000; i++) {
         taste((enum ereignis)(rand() % E_ANZAHL));
         if (i % 97 == 0) warte(rand() % 90);
         if (i % 50 == 0) ui_zeichnen(&u, &b);
+        if (ui_bewegt(&u)) ui_balken(&u, h, &b);
         if (u.m.laut < 0 || u.m.laut > u.m.laut_max || u.m.helligkeit < 1 || u.m.helligkeit > 10) { PRUEFE(0); break; }
     }
     puts(fehler ? "FEHLER" : "OK Oberflaeche");

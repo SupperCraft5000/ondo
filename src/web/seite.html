@@ -120,7 +120,8 @@ sound:()=>`<h1>${L('Klang','Sound')}</h1><div class="grid">${card(L('Bass & Höh
 ${card(L('Obergrenzen','Volume limits'),L('Lauter wird das Radio nie, egal was der Server vorgibt.','The radio never gets louder than this, whatever the server asks for.'),rng('laut_max',L('Lautsprecher','Speaker'),10,100,5)+rng('kh_max',L('Kopfhörer','Headphones'),10,100,5))}</div>`,
 display:()=>`<h1>Display</h1><div class="grid">${card(L('Helligkeit','Brightness'),'',rng('helligkeit',L('Bei Bedienung und Wiedergabe','While in use'),1,10))}
 ${card('Standby',L('Nach einer Minute ohne Musik und Bedienung.','After one minute without music or input.'),sel('standby',L('Anzeige','Show'),[['0',L('Uhr','Clock')],['1',L('Nichts, Display aus','Nothing, display off')]],String(s.standby)))}
-${card(L('Sprache','Language'),L('Gilt für das Display am Radio. Die Sprache dieser Seite stellst du oben rechts um.','For the display of the radio. The language of this page is set at the top right.'),sel('sprache',L('Anzeige am Radio','Display language'),[['0','English'],['1','Deutsch']],String(s.sprache)))}</div>`,
+${card(L('Sprache','Language'),L('Gilt für das Display am Radio. Die Sprache dieser Seite stellst du oben rechts um.','For the display of the radio. The language of this page is set at the top right.'),sel('sprache',L('Anzeige am Radio','Display language'),[['0','English'],['1','Deutsch']],String(s.sprache)))}
+${card(L('Player-Ansicht','Player view'),L('Was das Radio während der Wiedergabe zeigt. Cover kommen nur von Music Assistant über Sendspin.','What the radio shows during playback. Covers only come from Music Assistant through Sendspin.'),sel('ansicht',L('Ansicht','View'),[['0','Cover'],['1',L('Ring mit Lautstärke','Ring with volume')],['2',L('Klangbalken','Sound bars')]],String(s.ansicht)))}</div>`,
 net:()=>{const nets=s.netze;netsOld=netKey();
  return`<h1>${L('Netzwerk','Network')}</h1><div class="grid">
 ${card(L('Radio und Server','Radio and server'),L('Die Wiedergabe setzt beim Speichern kurz aus.','Playback stops for a moment when you save.'),`<form id="conf" class="card">${txt('name',L('Name des Radios','Name of the radio'),s.name)}${sel('quelle',L('Wiedergabe über','Play via'),[['0','Snapcast'],['1','Sendspin (Music Assistant)']],String(s.quelle))}<div id="f-server">${txt('server',L('Snapserver (leer: automatisch suchen)','Snapserver (empty: find automatically)'),s.server)}</div><div id="f-sendspin">${txt('sendspin',L('Music Assistant (leer: automatisch suchen)','Music Assistant (empty: find automatically)'),s.sendspin)}</div><div class="row"><button class="go">${L('Speichern','Save')}</button></div></form>`)}
@@ -177,7 +178,7 @@ const drawLive=()=>{const t=(id,v)=>{const e=$('#l-'+id);if(e)e.textContent=v};
  const pl=$('#play');if(pl){pl.hidden=!s.steuerbar;const b=pl.querySelector('.go');b.setAttribute('aria-label',s.spielt?'Pause':L('Wiedergabe','Play'));b.querySelector('path').setAttribute('d',s.spielt?'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z':'M7 4v16l13-8z')}
  const v=$('#laut');if(v){v.max=s.kopfhoerer?s.kh_max:s.laut_max;$('#laut-l').textContent=s.kopfhoerer?L('Kopfhörer','Headphones'):L('Lautsprecher','Speaker');$('#mute').setAttribute('aria-pressed',!!s.stumm)}
  for(const i of document.querySelectorAll('[data-r]'))if(!quiet[i.id]||Date.now()>quiet[i.id]){i.value=s[i.id];$(`#${i.id}-o`).textContent=show(i.id,s[i.id])}
- for(const k of['standby','sprache']){const i=$('#'+k);if(i&&document.activeElement!==i)i.value=s[k]}
+ for(const k of['standby','sprache','ansicht']){const i=$('#'+k);if(i&&document.activeElement!==i)i.value=s[k]}
  /* Neue Netze einblenden, aber nicht während etwas eingegeben wird */
  if(view==='net'&&netKey()!==netsOld&&!$('#key').value&&!dirty&&!['INPUT','SELECT'].includes(document.activeElement.tagName)){render();return}
  drawSig()};
@@ -217,7 +218,7 @@ root.addEventListener('input',e=>{const i=e.target;if(!('r'in i.dataset)){dirty=
  if(!waiting[i.id])waiting[i.id]=setTimeout(async()=>{waiting[i.id]=0;quiet[i.id]=Date.now()+1500;try{await set({[i.id]:i.value})}catch(x){quiet[i.id]=0;failed(x)}},150)});
 root.addEventListener('change',async e=>{const i=e.target;try{
  if(i.id==='fw'){if(i.files[0])await pick(i.files[0])}
- else if(['standby','sprache'].includes(i.id))await set({[i.id]:i.value});
+ else if(['standby','sprache','ansicht'].includes(i.id))await set({[i.id]:i.value});
  else fields()}catch(x){failed(x)}});
 root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.id;try{
  if(f==='login'){await post('anmelden',{passwort:$('#lp').value});locked=false;s=null;await load()}

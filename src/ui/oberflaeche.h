@@ -2,12 +2,15 @@
 #ifndef OBERFLAECHE_H
 #define OBERFLAECHE_H
 #include "bild.h"
+#include "klangbild.h"
+#include "../cover.h"
 #include "../wlan.h"
 #include <stdint.h>
 
 enum { QUELLE_SNAPCAST, QUELLE_SENDSPIN };
 enum { STANDBY_UHR, STANDBY_AUS };
 enum { SPRACHE_EN, SPRACHE_DE };
+enum { ANSICHT_COVER, ANSICHT_RING, ANSICHT_BALKEN };
 
 /* Was angezeigt wird. Der Aufrufer haelt es aktuell. */
 struct modell {
@@ -24,13 +27,14 @@ struct modell {
     char wlan_ssid[33], wlan_stand[24];
     int web_passwort;               /* gesetzt */
     int standby, helligkeit;        /* helligkeit 1..10 */
-    int sprache;
+    int sprache, ansicht;
+    unsigned cover;                 /* Nummer des Albumbilds, 0 = keins */
     int firmware;                   /* 0 = nichts, sonst Fortschritt des Firmware-Updates in Prozent + 1 */
 };
 
 /* Rechts/Links: Navigationsknopf. Lauter/Leiser: eigener Lautstaerkeknopf, wirkt auf jeder Seite. */
 enum ereignis { E_RECHTS, E_LINKS, E_DRUECKEN, E_ZURUECK, E_STUMM, E_LAUTER, E_LEISER, E_HEIM, E_AUSTASTE, E_ANZAHL };
-enum aktion { A_LAUT, A_STUMM, A_QUELLE, A_LAUT_MAX, A_STANDBY, A_HELLIGKEIT, A_KH_MAX, A_BASS, A_HOEHEN, A_SPRACHE, A_NEUSTART, A_PASSWORT_WEG,
+enum aktion { A_LAUT, A_STUMM, A_QUELLE, A_LAUT_MAX, A_STANDBY, A_HELLIGKEIT, A_KH_MAX, A_BASS, A_HOEHEN, A_SPRACHE, A_ANSICHT, A_NEUSTART, A_PASSWORT_WEG,
               A_WLAN_SUCHEN, A_WLAN_WAEHLEN };      /* waehlen: Name und Passwort stehen in ssid und text */
 
 struct oberflaeche {
@@ -43,6 +47,8 @@ struct oberflaeche {
     int neu;                        /* muss neu gezeichnet werden */
     void (*aktion)(void *arg, enum aktion a, int wert);
     void *arg;
+    const uint16_t *cover;          /* COVER x COVER Punkte, gehoert zu m.cover */
+    uint8_t balken[BALKEN];         /* gezeigte Hoehen, 0..100 */
 };
 
 void ui_neu(struct oberflaeche *u, void (*aktion)(void *, enum aktion, int), void *arg);
@@ -53,6 +59,12 @@ void ui_ereignis(struct oberflaeche *u, enum ereignis e, int64_t jetzt_us);
 /* Zurueck zum Ruhebild nach laengerer Pause; regelmaessig aufrufen */
 void ui_takt(struct oberflaeche *u, int64_t jetzt_us);
 void ui_zeichnen(struct oberflaeche *u, struct bild *b);
+/* Klangbalken: 1 = werden gerade gezeigt und bewegen sich; dann etwa 12-mal je Sekunde ui_balken aufrufen */
+int ui_bewegt(const struct oberflaeche *u);
+/* Neue Hoehen uebernehmen und nur die Zeilen BALKEN_Y bis BALKEN_Y + BALKEN_H neu zeichnen */
+#define BALKEN_Y 110
+#define BALKEN_H 82
+void ui_balken(struct oberflaeche *u, const uint8_t *soll, struct bild *b);
 /* gewuenschte Displayhelligkeit 0..10 */
 int ui_helligkeit(const struct oberflaeche *u);
 #endif

@@ -18,7 +18,7 @@
 enum { S_WIEDERGABE, S_STANDBY, S_MENUE, S_TON, S_NETZ, S_SYSTEM, S_WLAN, S_TEXT };
 enum art { UNTER, WAHL, ZAHL, INFO, TUN };
 struct eintrag { const char *text; enum art art; int ziel; };   /* ziel: Seite oder Aktion */
-struct menue { const char *titel; int anzahl; struct eintrag e[6]; };
+struct menue { const char *titel; int anzahl; struct eintrag e[7]; };
 
 static const struct menue menues[] = {
     [S_MENUE] = {"Menu", 5, {
@@ -29,8 +29,8 @@ static const struct menue menues[] = {
         {"Headphones maximum", ZAHL, A_KH_MAX}, {"Bass", ZAHL, A_BASS}, {"Treble", ZAHL, A_HOEHEN}}},
     [S_NETZ] = {"Network", 5, {
         {"Connection", INFO, 1}, {"Address", INFO, 2}, {"Choose Wi-Fi", UNTER, S_WLAN}, {"Wi-Fi status", INFO, 5}, {"Clear web password", TUN, A_PASSWORT_WEG}}},
-    [S_SYSTEM] = {"System", 6, {
-        {"Brightness", ZAHL, A_HELLIGKEIT}, {"In standby", WAHL, A_STANDBY}, {"Language / Sprache", WAHL, A_SPRACHE},
+    [S_SYSTEM] = {"System", 7, {
+        {"Brightness", ZAHL, A_HELLIGKEIT}, {"Player view", WAHL, A_ANSICHT}, {"In standby", WAHL, A_STANDBY}, {"Language / Sprache", WAHL, A_SPRACHE},
         {"Name", INFO, 4}, {"Version", INFO, 3}, {"Restart", TUN, A_NEUSTART}}},
 };
 
@@ -51,6 +51,8 @@ static const char *const deutsch[][2] = {
     {"Wi-Fi status", "WLAN-Zustand"},
     {"Clear web password", "Web-Passwort löschen"},
     {"Brightness", "Helligkeit"},
+    {"Player view", "Player-Ansicht"},
+    {"Sound bars", "Klangbalken"},
     {"In standby", "Im Standby"},
     {"Restart", "Neustart"},
     {"Not approved yet", "Noch nicht erlaubt"},
@@ -117,6 +119,7 @@ static int *feld(struct modell *m, int a, int *min, int *max, int *schritt)
     case A_HOEHEN: *min = -6; *max = 6; return &m->hoehen;
     case A_STANDBY: return &m->standby;
     case A_SPRACHE: return &m->sprache;
+    case A_ANSICHT: *max = ANSICHT_BALKEN; return &m->ansicht;
     case A_HELLIGKEIT: *min = 1; *max = 10; return &m->helligkeit;
     }
     return NULL;
@@ -361,21 +364,155 @@ static void kopfzeile(struct bild *b, const struct modell *m, const char *links)
     rechts(b, &schrift_klein, BILD_B - 18, 12, 80, GRAU, z);
 }
 
-static void zeichne_wiedergabe(struct bild *b, const struct modell *m)
+/* Zeilen, die t bei Breite w braucht; 99 = ein Wort ist zu breit */
+static int zeilen(const struct schrift *s, int w, const char *t)
 {
-    const char *titel = m->wartet ? wort(m, "Not approved yet") : !m->verbunden ? wort(m, "Finding server") : m->titel[0] ? m->titel : wort(m, m->spielt ? "Playing" : "Ready");
-    const char *zweite = m->wartet ? wort(m, "Allow it in Music Assistant") : !m->verbunden ? m->server : m->interpret;
+    char z[128];
+    int n = 1, x = 0, luecke = text_breite(s, " ");
+    while (*t) {
+        size_t l = strcspn(t, " ");
+        int breite;
+        snprintf(z, sizeof z, "%.*s", (int)l, t);
+        if ((breite = text_breite(s, z)) > w) return 99;
+        if (x && x + luecke + breite > w) { n++; x = 0; }
+        x += (x ? luecke : 0) + breite;
+        t += l;
+        while (*t == ' ') t++;
+    }
+    return n;
+}
+
+/* Schreibt t in hoechstens n Zeilen (b == NULL: nur messen); Rueckgabe: benutzte Hoehe */
+static int absatz(struct bild *b, const struct schrift *s, int x, int y, int w, int n, uint16_t f, const char *t)
+{
+    char z[128];
+    int h = 0;
+    while (*t && n--) {
+        size_t l = strlen(t);
+        if (n) while (snprintf(z, sizeof z, "%.*s", (int)l, t), text_breite(s, z) > w) {
+            size_t k = l;
+            while (k && t[k - 1] != ' ') k--;
+            while (k && t[k - 1] == ' ') k--;
+            if (!k) break;              /* ein einzelnes zu langes Wort: kuerzen */
+            l = k;
+        }
+        snprintf(z, sizeof z, "%.*s", (int)l, t);
+        if (b) bild_text(b, s, x, y + h, w, f, z);
+        h += s->hoehe;
+        t += l;
+        while (*t == ' ') t++;
+    }
+    return h;
+}
+
+/* Titel und Interpret neben Cover oder Ring, in der Hoehe um mitte_y; lange Titel in kleinerer Schrift */
+static void textblock(struct bild *b, int x, int w, int mitte_y, const char *titel, const char *zweite)
+{
+    const struct schrift *s = zeilen(&schrift_titel, w, titel) <= 2 ? &schrift_titel : &schrift_menue;
+    const struct schrift *s2 = zeilen(&schrift_menue, w, zweite) == 1 ? &schrift_menue : &schrift_klein;
+    int n = s == &schrift_titel ? 2 : 3, h = absatz(NULL, s, 0, 0, w, n, 0, titel), h2 = absatz(NULL, s2, 0, 0, w, 2, 0, zweite);
+    int y = mitte_y - (h + (h2 ? 6 + h2 : 0)) / 2;
+    absatz(b, s, x, y, w, n, HELL, titel);
+    absatz(b, s2, x, y + h + 6, w, 2, GRAU, zweite);
+}
+
+static const char *lautname(const struct modell *m) { return wort(m, m->stumm ? "Muted" : m->kopfhoerer ? "Headphones" : "Volume"); }
+
+static void lautzeile(struct bild *b, const struct modell *m)
+{
     char z[16];
     int breite = 146, voll = m->stumm ? 0 : m->laut * breite / 100;
-
-    kopfzeile(b, m, m->quelle == QUELLE_SENDSPIN ? "Sendspin" : "Snapcast");
-    bild_text(b, &schrift_titel, 18, 82, BILD_B - 36, HELL, titel);
-    bild_text(b, &schrift_menue, 18, 122, BILD_B - 36, GRAU, zweite);
-    bild_text(b, &schrift_klein, 18, 204, 0, GRAU, wort(m, m->stumm ? "Muted" : m->kopfhoerer ? "Headphones" : "Volume"));
+    bild_text(b, &schrift_klein, 18, 204, 0, GRAU, lautname(m));
     bild_rund(b, 114, 212, breite, 6, 3, LINIE);
     if (voll > 5) bild_rund(b, 114, 212, voll, 6, 3, AKZENT);
     snprintf(z, sizeof z, "%d", m->laut);
     rechts(b, &schrift_klein, BILD_B - 18, 204, 40, m->stumm ? GRAU : HELL, z);
+}
+
+/* Durchschnittsfarbe des Covers, abgedunkelt fuer den Hintergrund */
+static uint16_t toenung(const uint16_t *p)
+{
+    unsigned r = 0, g = 0, b = 0, n = 0, i;
+    for (i = 0; i < COVER * COVER; i += 7, n++) { r += p[i] >> 11; g += p[i] >> 5 & 63; b += p[i] & 31; }
+    return (uint16_t)((r / 2 / n) << 11 | (g / 2 / n) << 5 | b / 2 / n);
+}
+
+static int mit_uhr(const struct modell *m)      /* Klangbalken ohne Titel: grosse Uhr statt leerer Flaeche */
+{
+    return m->verbunden && !m->wartet && !m->titel[0] && m->stunde >= 0;
+}
+
+static void zeichne_balken(struct bild *b, const struct oberflaeche *u)
+{
+    int i, max = mit_uhr(&u->m) ? 68 : 80;
+    bild_flaeche(b, 0, BALKEN_Y, BILD_B, BALKEN_H, GRUND);
+    for (i = 0; i < BALKEN; i++) {
+        int h = 6 + u->balken[i] * (max - 6) / 100, x = 18 + i * 12, y = BALKEN_Y + BALKEN_H - h;
+        uint16_t f = i & 1 ? FARBE(52, 122, 101) : AKZENT;
+        bild_flaeche(b, x + 2, y, 4, h, f);         /* Ecken einfach ausgespart: das hier laeuft staendig */
+        bild_flaeche(b, x + 1, y + 1, 6, h - 2, f);
+        bild_flaeche(b, x, y + 2, 8, h - 4, f);
+    }
+}
+
+static void zeichne_wiedergabe(struct bild *b, const struct oberflaeche *u)
+{
+    const struct modell *m = &u->m;
+    const char *titel = m->wartet ? wort(m, "Not approved yet") : !m->verbunden ? wort(m, "Finding server") : m->titel[0] ? m->titel : wort(m, m->spielt ? "Playing" : "Ready");
+    const char *zweite = m->wartet ? wort(m, "Allow it in Music Assistant") : !m->verbunden ? m->server : m->interpret;
+    const char *quelle = m->quelle == QUELLE_SENDSPIN ? "Sendspin" : "Snapcast";
+    char z[16];
+
+    if (m->ansicht == ANSICHT_COVER) {
+        int da = m->cover && u->cover;
+        bild_verlauf(b, da ? toenung(u->cover) : FARBE(28, 58, 50), GRUND);
+        kopfzeile(b, m, quelle);
+        if (da) bild_kopie(b, 18, 46, COVER, u->cover);
+        else {
+            bild_rund(b, 18, 46, COVER, COVER, 10, FARBE(30, 74, 63));
+            bild_logo(b, 18 + COVER / 2, 46 + COVER / 2, 44, HELL, AKZENT);
+        }
+        textblock(b, 172, 136, 46 + COVER / 2, titel, zweite);
+        lautzeile(b, m);
+    } else if (m->ansicht == ANSICHT_RING) {
+        kopfzeile(b, m, quelle);
+        bild_bogen(b, 92, 134, 74, 9, m->stumm ? 0 : m->laut, AKZENT, LINIE);
+        snprintf(z, sizeof z, "%d", m->laut);
+        bild_text(b, &schrift_titel, 92 - text_breite(&schrift_titel, z) / 2, 106, 0, m->stumm ? GRAU : HELL, z);
+        bild_text(b, &schrift_klein, 92 - text_breite(&schrift_klein, lautname(m)) / 2, 140, 0, GRAU, lautname(m));
+        textblock(b, 184, 124, 134, titel, zweite);
+    } else {
+        if (mit_uhr(m)) {
+            uhrzeit(m, z, sizeof z);
+            bild_text(b, &schrift_klein, 18, 12, 200, GRAU, quelle);
+            mitte(b, &schrift_uhr, 18, HELL, z);
+        } else {
+            kopfzeile(b, m, quelle);
+            bild_text(b, &schrift_titel, 18, 42, BILD_B - 36, HELL, titel);
+            bild_text(b, &schrift_menue, 18, 78, BILD_B - 36, GRAU, zweite);
+        }
+        zeichne_balken(b, u);
+        lautzeile(b, m);
+    }
+}
+
+int ui_bewegt(const struct oberflaeche *u)
+{
+    int i;
+    if (u->seite != S_WIEDERGABE || u->m.ansicht != ANSICHT_BALKEN || u->start_us || u->m.firmware) return 0;
+    if (u->m.spielt && !u->m.stumm) return 1;
+    for (i = 0; i < BALKEN && !u->balken[i]; i++) ;     /* nach dem Ende noch auslaufen lassen */
+    return i < BALKEN;
+}
+
+void ui_balken(struct oberflaeche *u, const uint8_t *soll, struct bild *b)
+{
+    int i;
+    for (i = 0; i < BALKEN; i++) {      /* schnell hoch, langsam herunter */
+        int s = u->m.spielt && !u->m.stumm ? soll[i] : 0, a = u->balken[i];
+        u->balken[i] = (uint8_t)(s >= a ? a + (s - a + 1) * 3 / 4 : a - s < 9 ? s : a - 9);
+    }
+    if (!u->neu) zeichne_balken(b, u);
 }
 
 static void zeichne_standby(struct bild *b, const struct modell *m)
@@ -385,7 +522,7 @@ static void zeichne_standby(struct bild *b, const struct modell *m)
                                          "September", "October", "November", "December"};
     static const char *const tage_de[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
     static const char *const monate_de[] = {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
-                                            "September", "Oktober", "November", "Dezember"};
+                                    "September", "Oktober", "November", "Dezember"};
     char z[64];
     if (m->standby == STANDBY_AUS) { bild_flaeche(b, 0, 0, BILD_B, BILD_H_, 0); return; }
     uhrzeit(m, z, sizeof z);
@@ -408,6 +545,7 @@ static void wert(const struct modell *m, const struct eintrag *e, char *z, size_
         case A_STUMM: snprintf(z, n, "%s", wort(m, m->stumm ? "On" : "Off")); break;
         case A_STANDBY: snprintf(z, n, "%s", wort(m, m->standby == STANDBY_AUS ? "Off" : "Clock")); break;
         case A_SPRACHE: snprintf(z, n, "%s", m->sprache == SPRACHE_DE ? "Deutsch" : "English"); break;
+        case A_ANSICHT: snprintf(z, n, "%s", wort(m, m->ansicht == ANSICHT_COVER ? "Cover" : m->ansicht == ANSICHT_RING ? "Ring" : "Sound bars")); break;
         case A_LAUT_MAX: snprintf(z, n, "%d", m->laut_max); break;
         case A_KH_MAX: snprintf(z, n, "%d", m->kh_max); break;
         case A_BASS: snprintf(z, n, m->bass ? "%+d dB" : "%d dB", m->bass); break;
@@ -521,7 +659,7 @@ void ui_zeichnen(struct oberflaeche *u, struct bild *b)
     bild_flaeche(b, 0, 0, BILD_B, BILD_H_, GRUND);
     if (u->m.firmware) zeichne_firmware(b, &u->m);
     else if (u->start_us) zeichne_start(b);
-    else if (u->seite == S_WIEDERGABE) zeichne_wiedergabe(b, &u->m);
+    else if (u->seite == S_WIEDERGABE) zeichne_wiedergabe(b, u);
     else if (u->seite == S_STANDBY) zeichne_standby(b, &u->m);
     else if (u->seite == S_WLAN) zeichne_netze(b, u);
     else if (u->seite == S_TEXT) zeichne_text(b, u);

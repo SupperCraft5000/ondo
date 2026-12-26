@@ -9,6 +9,7 @@
 #include <string.h>
 #include "../../src/ausgabe.h"
 #include "../../src/client.h"
+#include "../../src/cover.h"
 #include "../../src/flac.h"
 #include "../../src/json.h"
 #include "../../src/mdns.h"
@@ -183,6 +184,7 @@ static void verarbeiten(const char *j)
         zeiten++;
     } else if (ist(j, "client/state")) {
         PRUEFE(*json_feld(p, "available") == 't' && json_zahl(json_feld(json_feld(p, "player"), "volume"), &v));
+        PRUEFE(json_feld(json_feld(p, "artwork"), "channels"));
         laut = (int)v;
         zustaende++;
     } else if (ist(j, "client/command")) {
@@ -248,7 +250,35 @@ static void koppeln(void)
     umschluesseln("lt", lt);
     hat_lt = 1;
 }
-#define FREIGABE "{\"type\":\"server/activate\",\"payload\":{\"activities\":[\"playback\"],\"active_roles\":[\"player@v1\",\"controller@v1\",\"metadata@v1\"]}}"
+#define FREIGABE "{\"type\":\"server/activate\",\"payload\":{\"activities\":[\"playback\"],\"active_roles\":[\"player@v1\",\"controller@v1\",\"metadata@v1\",\"artwork@v1\"]}}"
+
+/* Cover in einer Farbe als unkomprimiertes PNG, Pruefsummen leer */
+static size_t png_bauen(uint8_t *z, uint8_t grau)
+{
+    static const uint8_t kopf[] = {137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, COVER, 0, 0, 0, COVER, 8, 0, 0, 0, 0, 0, 0, 0, 0};
+    size_t n = (COVER + 1) * COVER, l = n + 7, o = sizeof kopf;
+    int y;
+    memcpy(z, kopf, o);
+    z[o++] = 0; z[o++] = 0; z[o++] = (uint8_t)(l >> 8); z[o++] = (uint8_t)l;
+    memcpy(z + o, "IDAT\x78\x01\x01", 7); o += 7;
+    z[o++] = (uint8_t)n; z[o++] = (uint8_t)(n >> 8); z[o++] = (uint8_t)~n; z[o++] = (uint8_t)(~n >> 8);
+    for (y = 0; y < COVER; y++) { z[o++] = 0; memset(z + o, grau, COVER); o += COVER; }
+    memset(z + o, 0, 4); o += 4;
+    memcpy(z + o, "\0\0\0\0IEND\0\0\0\0", 12);
+    return o + 12;
+}
+/* Ankuendigung und Teile; bis < 1: nur so viel Prozent davon */
+static void cover_schicken(uint8_t grau, int64_t ts, int prozent)
+{
+    static uint8_t b[30000], a[13], t[8001];
+    size_t n = grau ? png_bauen(b, grau) : 0, o, l;
+    int i;
+    a[0] = 2;
+    for (i = 0; i < 8; i++) a[1 + i] = (uint8_t)(ts >> (56 - 8 * i));
+    a[9] = 0; a[10] = (uint8_t)(n >> 16); a[11] = (uint8_t)(n >> 8); a[12] = (uint8_t)n;
+    zu(8, a, 13, 0);
+    for (o = 0; o < n * (size_t)prozent / 100; o += l) { l = n - o > 8000 ? 8000 : n - o; t[0] = 0; memcpy(t + 1, b + o, l); zu(8, t, l + 1, 0); }
+}
 
 static void strom_start(void)
 {
@@ -320,6 +350,8 @@ static void *server(void *x)
             if (schritt == 0 && zeit_us() - start > 4000000) {
                 /* geplanter Titelwechsel; die Nachricht kommt in Teilen */
                 schritt++;
+                js("{\"type\":\"stream/start\",\"payload\":{\"artwork\":{\"channels\":[{\"source\":\"album\",\"format\":\"png\",\"width\":140,\"height\":140}]}}}");
+                cover_schicken(255, 1, 100);
                 js("{\"type\":\"server/state\",\"payload\":{\"metadata\":{\"timestamp\":1,\"title\":\"Eins\",\"artist\":\"A\"}}}");
                 {
                     char g[600], teil[600];
@@ -334,11 +366,20 @@ static void *server(void *x)
             } else if (schritt == 1 && zeit_us() - start > 5000000) {
                 schritt++;
                 PRUEFE(!strcmp(st.titel, "Eins") && !strcmp(st.interpret, "A") && st.steuerbar && st.spielt);
+                PRUEFE(cover.nr == 1 && cover.p[0] == 0xffff && cover.p[COVER * COVER - 1] == 0xffff);
+                cover_schicken(128, 1, 50);             /* angefangen und abgebrochen: das alte bleibt */
+                zu(8, "\1", 1, 0);
+                cover_schicken(8, server_uhr() + 1000000, 100);     /* geplant */
+                PRUEFE(!bearbeiten(200) && cover.nr == 1);
                 st.befehl = "playPause";
                 js("{\"type\":\"server/command\",\"payload\":{\"player\":{\"command\":\"volume\",\"volume\":100}}}");
             } else if (schritt == 2 && zeit_us() - start > 7000000) {
                 schritt++;
                 PRUEFE(!strcmp(st.titel, "Zwei") && !*st.interpret && pause_befehle == 1 && zustaende == 2 && pongs == 1);
+                PRUEFE(cover.nr == 2 && cover.p[0] == 0x0841);
+                cover_schicken(0, 1, 0);
+                PRUEFE(!bearbeiten(200) && !cover.nr);
+                cover_schicken(255, 1, 100);
                 PRUEFE(player_vorrat_us(&pl) < 1300000);        /* der Rest wartet kodiert */
                 /* alles ab in 700 ms ersetzen, mitten in einem Block */
                 sprung = server_uhr() + 700000;
@@ -351,6 +392,9 @@ static void *server(void *x)
                 schritt++;
                 umschluesseln("lt", lt);        /* mitten in der Wiedergabe */
                 js("{\"type\":\"server/activate\",\"payload\":{\"activities\":[\"playback\"]}}");
+                PRUEFE(cover.nr == 3);
+                js("{\"type\":\"stream/end\",\"payload\":{\"roles\":[\"artwork\"]}}");      /* der Ton laeuft weiter */
+                PRUEFE(!bearbeiten(200) && !cover.nr);
             } else if (schritt == 4 && !abbruch && zeit_us() - start > 13000000) {
                 /* Sprung ohne Zeitangabe; davor ein Formatwechsel, der noch in der Warteschlange steckt */
                 schritt++;

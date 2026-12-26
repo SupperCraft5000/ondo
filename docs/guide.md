@@ -57,7 +57,7 @@ A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/gettin
 | Play via | Snapcast or Sendspin |
 | Sound | Mute, maximum volume, maximum for headphones, bass, treble |
 | Network | Connection, address, Wi-Fi, clear the web password |
-| System | Brightness, clock in standby, language (English or German), name, version, restart |
+| System | Brightness, clock in standby, player view (sound bars, cover or ring), language (English or German), name, version, restart |
 
 Titles and playback control need a server that offers them. Music Assistant does so with Sendspin and with its built-in Snapserver.
 
@@ -72,7 +72,7 @@ Open the address that the radio shows under Menu > Network. The page works on ph
 
 - **Home:** state, statistics, playback and volume
 - **Sound:** bass, treble and volume limits
-- **Display:** brightness, standby and language of the display
+- **Display:** brightness, standby, player view and language of the display
 - **Network:** name, server, Wi-Fi, pairing with Music Assistant
 - **System:** update, password, restart
 

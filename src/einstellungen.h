@@ -13,6 +13,7 @@ struct einstellungen {
     int bass, hoehen;               /* dB */
     int helligkeit, standby;
     int sprache;                    /* der Anzeige: 0 = Englisch, 1 = Deutsch */
+    int ansicht;                    /* der Wiedergabe: 0 = Cover, 1 = Ring, 2 = Klangbalken */
 };
 /* Setzt Vorgaben und ueberschreibt sie mit gueltigen Werten der Datei; 0 = Datei gelesen */
 int einst_laden(struct einstellungen *e, const char *pfad);

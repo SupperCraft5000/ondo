@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $target = (New-Item -ItemType Directory -Force "$root/docs/img").FullName
-$seiten = @{ start = '0_start'; playing = '2_spielt'; clock = 'a_uhr'; menu = '4_menue'; sound = '6_ton'; wifi = 'e_netze' }
+$seiten = @{ cover = 'p_cover'; ring = 'p_ring'; playing = 'p_bars'; clock = 'a_uhr'; menu = '4_menue'; wifi = 'e_netze' }
 foreach ($n in $seiten.Keys) { ffmpeg -v error -y -i "$root/build/ui_$($seiten[$n]).ppm" -vf 'scale=iw*2:ih*2:flags=lanczos' "$root/build/d_$n.png"; if ($LASTEXITCODE) { throw 'Run build.ps1 first' } }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) "ondo_$PID"
 New-Item -ItemType Directory $tmp | Out-Null

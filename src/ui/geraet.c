@@ -25,6 +25,7 @@
 static struct fb_var_screeninfo var;
 static struct oberflaeche u;
 static uint16_t *fb;
+static uint16_t cover_bild[COVER * COVER];     /* gehoert zu u.m.cover */
 
 static int display_oeffnen(void)
 {
@@ -40,12 +41,12 @@ static int display_oeffnen(void)
 }
 
 /* Das Display ist hochkant eingebaut: Querformat (x, y) liegt in Zeile 319 - x, Spalte y. */
-static void anzeigen(int f, const struct bild *b)
+static void anzeigen(int f, const struct bild *b, int von, int bis)     /* Zeilen von <= y < bis */
 {
     int x, y;
     for (x = 0; x < BILD_B; x++) {
         uint16_t *z = fb + (BILD_B - 1 - x) * BILD_H_;
-        for (y = 0; y < BILD_H_; y++) z[y] = b->p[y][x];
+        for (y = von; y < bis; y++) z[y] = b->p[y][x];
     }
     var.xoffset = var.yoffset = 0;
     ioctl(f, FBIOPAN_DISPLAY, &var);
@@ -126,6 +127,7 @@ static void aktion(void *arg, enum aktion a, int w)
     case A_HELLIGKEIT: e->helligkeit = w; break;
     case A_STANDBY: e->standby = w; break;
     case A_SPRACHE: e->sprache = w; break;
+    case A_ANSICHT: e->ansicht = w; break;
     case A_QUELLE: e->quelle = w; break;        /* wirkt nach dem Bestaetigen, siehe geraet_thread */
     case A_WLAN_SUCHEN: wlan_suchen(g->wlan); break;
     case A_WLAN_WAEHLEN: wlan_waehlen(g->wlan, u.ssid, u.text); break;
@@ -169,6 +171,7 @@ static void uebernehmen(struct modell *m, const struct einstellungen *e)
     m->helligkeit = e->helligkeit;
     m->standby = e->standby;
     m->sprache = e->sprache;
+    m->ansicht = e->ansicht;
     m->quelle = e->quelle;
 }
 
@@ -304,6 +307,10 @@ static void modell(struct modell *m, struct geraet *g)
     strcpy(m->titel, g->steuerung->titel);
     strcpy(m->interpret, g->steuerung->interpret);
     pthread_mutex_unlock(&g->steuerung->m);
+    pthread_mutex_lock(&cover.m);
+    if (cover.nr && cover.nr != m->cover) memcpy(cover_bild, cover.p, sizeof cover_bild);
+    m->cover = cover.nr;
+    pthread_mutex_unlock(&cover.m);
 }
 
 void *geraet_thread(void *arg)
@@ -311,7 +318,7 @@ void *geraet_thread(void *arg)
     struct geraet *g = arg;
     static struct bild b;
     int d = display_oeffnen(), e[EINGABEN], i, hell = -1, tty, modus = KD_TEXT, quelle = g->e->quelle;
-    int64_t naechstes = 0, netz_t = 0, neustart_t = 0;
+    int64_t naechstes = 0, netz_t = 0, neustart_t = 0, balken_t = 0;
 
     if (d < 0) return NULL;
     /* Grafikmodus: sonst blinkt der Textcursor der Konsole ins Bild */
@@ -323,6 +330,7 @@ void *geraet_thread(void *arg)
         if ((e[i] = open(p, O_RDONLY | O_NONBLOCK)) < 0) perror(p);
     }
     ui_neu(&u, aktion, g);
+    u.cover = cover_bild;
     snprintf(u.m.server, sizeof u.m.server, "%s", g->server);
     snprintf(u.m.version, sizeof u.m.version, "%s", g->version);
     uebernehmen(&u.m, g->e);
@@ -330,7 +338,7 @@ void *geraet_thread(void *arg)
     ui_start(&u, u.letzte_us);
 
     while (!g->player->beendet) {
-        struct timeval w = {0, 100000};
+        struct timeval w = {0, ui_bewegt(&u) ? 80000 : 100000};
         fd_set f;
         int max = -1;
         int64_t t;
@@ -365,7 +373,16 @@ void *geraet_thread(void *arg)
             pthread_mutex_unlock(&g->web->m);
             naechstes = t + 200000;
         }
-        if (u.neu) { ui_zeichnen(&u, &b); anzeigen(d, &b); }
+        if (ui_bewegt(&u) && t >= balken_t) {
+            int16_t probe[PROBE];
+            uint8_t soll[BALKEN];
+            player_probe(g->player, probe, PROBE);
+            klangbild(probe, soll);
+            ui_balken(&u, soll, &b);
+            if (!u.neu) anzeigen(d, &b, BALKEN_Y, BALKEN_Y + BALKEN_H);
+            balken_t = t + 70000;
+        }
+        if (u.neu) { ui_zeichnen(&u, &b); anzeigen(d, &b, 0, BILD_H_); }
         if (ui_helligkeit(&u) != hell) licht(hell = ui_helligkeit(&u));
     }
     sichern(g, zeit_us(), 1);

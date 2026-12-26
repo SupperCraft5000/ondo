@@ -3,6 +3,7 @@
 #include "ws.h"
 #include "zeitfilter.h"
 #include "../client.h"
+#include "../cover.h"
 #include "../decoder.h"
 #include "../json.h"
 #include "../mdns.h"
@@ -22,9 +23,11 @@
 #define AUS_MAX 3000
 #define SALVE 8                     /* Zeitanfragen je Messung; verlangt sind mindestens 8 */
 #define KOPPLUNG_US 120000000
+#define COVER_MAX 100000            /* ein PNG dieser Groesse ist auch unkomprimiert kleiner */
 
-enum { R_PLAYER = 1, R_STEUERUNG = 2, R_TITEL = 4 };
-static const char *const rollen[] = {"player@v1", "controller@v1", "metadata@v1"};
+enum { R_PLAYER = 1, R_STEUERUNG = 2, R_TITEL = 4, R_COVER = 8 };
+static const char *const rollen[] = {"player@v1", "controller@v1", "metadata@v1", "artwork@v1"};
+#define ROLLEN 4
 
 volatile int sendspin_wartet;
 
@@ -53,6 +56,7 @@ struct sitzung {
     int dekodierfehler;
     int kann_spielen, kann_pause, kann_stopp, kann_vor, kann_zurueck, gruppe_spielt;
     struct { int da, neu; int64_t ts; char titel[128], interpret[128]; } titel;     /* geplanter Wechsel */
+    struct { int strom, laeuft, wartet; int64_t ts; size_t n, da; uint8_t *d; } cover;     /* laeuft: Teile fehlen noch; wartet: noch nicht gezeigt */
     uint8_t *teile;                 /* zerlegte grosse Nachricht */
     size_t teile_n;
     int teile_art;                  /* -1 = keine begonnen */
@@ -90,7 +94,7 @@ static int hallo(struct sitzung *z)
 {
     return senden(z, "{\"type\":\"client/hello\",\"payload\":{\"name\":\"%s\",\"device_info\":{\"product_name\":\"Squeezebox Radio\","
         "\"manufacturer\":\"Logitech\",\"software_version\":\"0.1.0\",\"mac_address\":\"%s\"},"
-        "\"supported_roles\":[\"player@v1\",\"controller@v1\",\"metadata@v1\"],"
+        "\"supported_roles\":[\"player@v1\",\"controller@v1\",\"metadata@v1\",\"artwork@v1\"],"
         "\"player@v1_support\":{\"supported_formats\":["
         "{\"codec\":\"flac\",\"channels\":2,\"sample_rate\":%d,\"bit_depth\":16},"
         "{\"codec\":\"pcm\",\"channels\":2,\"sample_rate\":%d,\"bit_depth\":16}],\"buffer_capacity\":%d},"
@@ -100,11 +104,13 @@ static int hallo(struct sitzung *z)
 
 static int zustand(struct sitzung *z)
 {
-    char s[300] = "";
+    char s[500] = "";
     z->zustand_offen = z->p->melden = 0;
     if (z->rollen & R_PLAYER)
         snprintf(s, sizeof s, ",\"player\":{\"volume\":%d,\"muted\":%s,\"output_delay_ms\":0,\"required_lead_time_ms\":1000,"
                  "\"min_buffer_ms\":500,\"supported_commands\":[\"volume\",\"mute\"]}", z->p->laut, z->p->stumm ? "true" : "false");
+    if (z->rollen & R_COVER)
+        snprintf(s + strlen(s), sizeof s - strlen(s), ",\"artwork\":{\"channels\":[{\"source\":\"album\",\"format\":\"png\",\"width\":%d,\"height\":%d}]}", COVER, COVER);
     return senden(z, "{\"type\":\"client/state\",\"payload\":{\"available\":true%s}}", s);
 }
 
@@ -311,6 +317,49 @@ static void titel_setzen(struct sitzung *z, const char *titel, const char *inter
     z->titel.da = 0;
 }
 
+static void cover_verwerfen(struct sitzung *z)
+{
+    free(z->cover.d);
+    z->cover.d = NULL;
+    z->cover.laeuft = z->cover.wartet = 0;
+}
+
+static void cover_ende(struct sitzung *z)
+{
+    cover_verwerfen(z);
+    z->cover.strom = 0;
+    cover_setzen(NULL, 0);
+}
+
+/* Ankuendigung, Teil oder Abbruch, ab dem Byte mit den Merkern */
+static int cover_nachricht(struct sitzung *z, const uint8_t *d, size_t n)
+{
+    if (n < 1 || (d[0] & 0xfc) || d[0] == 3) return -1;
+    if (!z->cover.strom) return 0;
+    if (d[0] == 1) {
+        if (n != 1) return -1;
+        cover_verwerfen(z);
+        return 0;
+    }
+    if (d[0] == 2) {
+        if (n != 13 || z->cover.laeuft) return -1;
+        cover_verwerfen(z);
+        z->cover.ts = be64(d + 1);
+        z->cover.n = (size_t)d[9] << 24 | (size_t)d[10] << 16 | (size_t)d[11] << 8 | d[12];
+        z->cover.da = 0;
+        z->cover.wartet = 1;
+        z->cover.laeuft = z->cover.n > 0;
+        if (z->cover.n && z->cover.n <= COVER_MAX) z->cover.d = malloc(z->cover.n);     /* sonst nur mitzaehlen */
+        return 0;
+    }
+    n--;
+    if (!z->cover.laeuft || n > z->cover.n - z->cover.da) return -1;
+    if (z->cover.d) memcpy(z->cover.d + z->cover.da, d + 1, n);
+    z->cover.da += n;
+    z->cover.laeuft = z->cover.da < z->cover.n;
+    return 0;
+}
+
 static void steuerbar(struct sitzung *z, const char *liste)
 {
     z->kann_spielen = json_enthaelt(liste, "play");
@@ -327,6 +376,7 @@ static void rollen_setzen(struct sitzung *z, int neu)
 {
     int weg = z->rollen & ~neu, dazu = neu & ~z->rollen;
     if (weg & R_TITEL) titel_setzen(z, "", "");
+    if (weg & R_COVER) cover_ende(z);
     if (weg & R_STEUERUNG) steuerbar(z, NULL);
     if (dazu & R_TITEL) z->titel.neu = 1;
     if (dazu) z->zustand_offen = 1;
@@ -344,8 +394,8 @@ static int aktivieren(struct sitzung *z, const char *j)
 
     if (!akt || *akt != '[') return -1;
     for (x = json_erstes(r); x; x = json_naechstes(x)) {
-        for (i = 0; i < 3 && !json_gleich(x, rollen[i]); i++) ;
-        if (i == 3) return abschied(z, "unauthorized");
+        for (i = 0; i < ROLLEN && !json_gleich(x, rollen[i]); i++) ;
+        if (i == ROLLEN) return abschied(z, "unauthorized");
         neu |= 1 << i;
     }
     if (koppeln && z->kategorie == 'l') return abschied(z, "unauthorized");
@@ -432,9 +482,13 @@ static int json_nachricht(struct sitzung *z, const char *d)
         return hallo(z);
     }
     if (!strcmp(typ, "server/activate")) return z->begruesst ? aktivieren(z, j) : -1;
-    if (!strcmp(typ, "stream/start")) return strom_start(z, j);
+    if (!strcmp(typ, "stream/start")) {
+        if ((z->rollen & R_COVER) && json_feld(j, "artwork")) z->cover.strom = 1;
+        return strom_start(z, j);
+    }
     if (!strcmp(typ, "stream/clear") || !strcmp(typ, "stream/end")) {
         x = json_feld(j, "roles");
+        if (typ[7] == 'e' && z->cover.strom && (!x || json_enthaelt(x, "artwork"))) cover_ende(z);
         if (!z->strom || (x && !json_enthaelt(x, "player"))) return 0;
         if (typ[7] == 'e') { z->strom = 0; fprintf(stderr, "Stream: end\n"); stuecke_weg(z, INT64_MIN); return 0; }
         if (json_zahl(json_feld(j, "from_timestamp"), &v)) { stuecke_weg(z, v); return 0; }
@@ -499,6 +553,7 @@ static int inhalt(struct sitzung *z, int art, uint8_t *d, size_t n)
         if (n < 12) return -1;
         return z->strom ? stueck_dazu(z, 0, be64(d), d + 12, n - 12) : 0;
     }
+    if (art == 8 && (z->rollen & R_COVER)) return cover_nachricht(z, d, n);
     return 0;
 }
 
@@ -538,6 +593,10 @@ static int faelliges(struct sitzung *z, int64_t t)
     const char *b;
     if (z->zf.anzahl) player_uhr(z->p, zf_diff(&z->zf, t));
     if (z->titel.da && z->titel.ts <= t + zf_diff(&z->zf, t)) titel_setzen(z, z->titel.titel, z->titel.interpret);
+    if (z->cover.wartet && !z->cover.laeuft && !z->salve.laeuft && z->cover.ts <= t + zf_diff(&z->zf, t)) {
+        if (cover_setzen(z->cover.d, z->cover.d ? z->cover.n : 0)) fprintf(stderr, "Sendspin: cover cannot be decoded\n");
+        cover_verwerfen(z);
+    }
     if (z->gesperrt || !z->aktiv) return 0;
     if (z->salve.laeuft && t - z->salve.t1 > 2000000) {
         z->salve.laeuft = 0;
@@ -628,6 +687,7 @@ void sendspin_laufen(const struct sendspin_optionen *o, struct player *p, struct
             stuecke_weg(&z, INT64_MIN);
             titel_setzen(&z, "", "");
             steuerbar(&z, NULL);
+            cover_ende(&z);
             decoder_frei(&z.dec);
             free(z.teile);
             client_verbunden = sendspin_wartet = 0;

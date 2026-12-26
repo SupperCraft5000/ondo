@@ -264,6 +264,15 @@ static void klang(struct player *p, int16_t *aus, unsigned n)
     }
 }
 
+void player_probe(struct player *p, int16_t *aus, unsigned n)
+{
+    unsigned i, von;
+    pthread_mutex_lock(&p->m);
+    von = p->probe_n - 960 - n / 2;     /* was hier ankommt, ist erst etwa 80 ms spaeter zu hoeren */
+    for (i = 0; i < n; i++) aus[i] = p->probe[(von + i) % 2048];
+    pthread_mutex_unlock(&p->m);
+}
+
 void player_fuellen(struct player *p, int16_t *aus, unsigned n, int64_t t_us)
 {
     unsigned stille = 0, getan;
@@ -326,6 +335,11 @@ void player_fuellen(struct player *p, int16_t *aus, unsigned n, int64_t t_us)
         memset(aus + 2 * getan, 0, (n - getan) * 4);
         if (p->synchron) p->luecken++;
         p->synchron = 0;
+    }
+    {
+        unsigned i;
+        for (i = 0; i + 3 < n; i += 4)
+            p->probe[p->probe_n++ % 2048] = (int16_t)((aus[2 * i] + aus[2 * i + 1] + aus[2 * i + 4] + aus[2 * i + 5]) >> 2);
     }
     if (stille < n) lautstaerke(p, aus + 2 * stille, n - stille);
     klang(p, aus, n);

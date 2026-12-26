@@ -30,6 +30,8 @@ struct player {
     int32_t tief[2], hoch[2];       /* Filterzustand, Q14 */
     int32_t gain_soll, gain_ist;    /* Q16 */
     unsigned korrekturen, spruenge, luecken;
+    int16_t probe[2048];            /* fuer die Klangbalken: Ton vor der Lautstaerke, mono, ein Viertel der Rate, im Kreis */
+    unsigned probe_n;               /* naechste Stelle, laeuft weiter */
 };
 
 void player_neu(struct player *p);
@@ -46,6 +48,8 @@ int player_grenze(const struct player *p);          /* gerade geltende Obergrenz
 void player_neustart(struct player *p);
 /* Verwirft alles ab Serverzeit ab (us); INT64_MIN = alles. Das Audiogeraet bleibt offen. */
 void player_leeren(struct player *p, int64_t ab);
+/* Die n Werte aus der Hoerprobe, die gerade hoerbar sind (n <= 1024) */
+void player_probe(struct player *p, int16_t *aus, unsigned n);
 int64_t player_vorrat_us(struct player *p);
 void player_uhr(struct player *p, int64_t diff_us);
 int player_daten(struct player *p, int64_t ts, const int16_t *stereo, unsigned frames);
