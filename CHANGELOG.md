@@ -1,5 +1,9 @@
 # Changes
 
+## 0.8.1 – 2026-12-26
+
+- **Web page:** the tiles of different sizes are gone. Each page now has clear sections with one line per setting, the explanation on the left and the control on the right. Playback and volume are in one place.
+
 ## 0.8.0 – 2026-12-26
 
 - **License:** Ondo is now under the [No-AI-Training Copyleft License 1.0](LICENSE). Working on the code with AI tools is allowed, using it to train AI models is not. Versions up to 0.7.1 stay under the GPL-3.0.
