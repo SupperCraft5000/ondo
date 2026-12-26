@@ -93,6 +93,7 @@ On one radio, connected by cable:
 
 - Crystal +18 ppm at 44.1 kHz, +15 ppm at 48 kHz
 - CPU about 32 % and 3.3 MB of memory with FLAC 48 kHz, bass filter, crossover and display (version 0.3).
+- The moving sound bars add about 10 percentage points: 42 % instead of 32 %, without dropouts (version 0.7, Sendspin).
   The kernel's own counter (`top`) is useless here, `test/radio-test/last.c` measures it differently.
 - Deviation from the server clock mostly below 0.15 ms
 - Firmware update from 9.0.1 to 9.0.2 through the web page: 26 s plus restart
