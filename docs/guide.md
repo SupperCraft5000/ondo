@@ -138,7 +138,7 @@ After the next restart, the original user interface is back. Your settings for O
 **The radio does not start properly.** In this order:
 
 1. If Ondo crashes three times shortly after starting, the original user interface appears by itself.
-2. Switch the radio on and unplug it before two minutes have passed, three times in a row. The fourth time, the original user interface starts.
+2. Switch the radio on and unplug it (do not use Restart) before two minutes have passed, three times in a row. The fourth time, the original user interface starts.
    Remove the battery first, if there is one.
 3. Hold **Previous** while switching on: the radio starts the backup of the previous firmware.
 4. Hold **Plus** while switching on: factory reset. This also deletes Ondo, the Wi-Fi settings and the SSH access.

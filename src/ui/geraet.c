@@ -2,6 +2,7 @@
 #include "oberflaeche.h"
 #include "../client.h"
 #include "../sendspin/sendspin.h"
+#include "../update.h"
 #include "../zeit.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -132,7 +133,7 @@ static void aktion(void *arg, enum aktion a, int w)
     case A_WLAN_SUCHEN: wlan_suchen(g->wlan); break;
     case A_WLAN_WAEHLEN: wlan_waehlen(g->wlan, u.ssid, u.text); break;
     case A_PASSWORT_WEG: e->passwort[0] = 0; break;
-    case A_NEUSTART: einst_sichern(e, g->pfad); sync(); client_ruhe = 1; usleep(300000); if (system("/sbin/reboot")) fprintf(stderr, "Restart failed\n"); break;
+    case A_NEUSTART: einst_sichern(e, g->pfad); start_gewollt(); sync(); client_ruhe = 1; usleep(300000); if (system("/sbin/reboot")) fprintf(stderr, "Restart failed\n"); break;
     default: break;                     /* wirkt nur auf die Anzeige */
     }
 }

@@ -27,4 +27,7 @@ const char *gesamt_kopf(const uint8_t d[GESAMT_KOPF], const uint8_t oeffentlich[
 const char *update_einspielen(const char *ordner, const uint8_t *programm, size_t n);
 /* Ordner der festen Installation, NULL wenn das Programm nur probeweise laeuft */
 const char *update_ordner(void);
+/* Vor jedem gewollten Neustart: rcS.local zaehlt Starts, die keine zwei Minuten durchhalten. Ohne das galten drei
+   schnelle Neustarts ueber das Menue als Fehlstarts, und die alte Oberflaeche kam. */
+void start_gewollt(void);
 #endif

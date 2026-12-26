@@ -1,5 +1,11 @@
 # Changes
 
+## 0.7.1 – 2026-12-26
+
+- **Restart:** restarting from the menu or the web page no longer counts as a failed start. Three restarts in quick succession used to bring up the original user interface.
+- **Wi-Fi:** without a cable, the radio keeps the previous network until the new one works. If the new one does not work within 75 seconds, it returns to the previous one.
+- **Wi-Fi:** the radio shows "Not found" when the network cannot be found, and logs each step of joining.
+
 ## 0.7.0 – 2026-12-26
 
 - **Player:** three views to choose from: sound bars that move with the music, cover, or a ring that shows the volume. Choose under Menu, System, or on the web page under Display.

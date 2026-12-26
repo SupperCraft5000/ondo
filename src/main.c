@@ -155,6 +155,7 @@ int main(int argc, char **argv)
     if (!anzeige) return 0;
     pthread_join(t, NULL);
     if (web.neue_fassung == 2) {            /* neues System: das ganze Radio neu starten */
+        start_gewollt();
         sync();
         if (system("/sbin/reboot")) fprintf(stderr, "Restart failed\n");
         sleep(60);

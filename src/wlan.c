@@ -14,6 +14,8 @@
 #define WPA "/var/run/wpa_supplicant/eth1"
 #define LAN_PID "/var/run/udhcpc.eth0.pid"
 #define WLAN_PID "/var/run/udhcpc.eth1.pid"
+#define PROBE_S 75                  /* so lange darf ein neues Netz brauchen, sonst zurueck zum alten */
+#define SUCHE_S 25                  /* so lange nichts gefunden: "Not found" */
 #define KABEL_WEG_S 4               /* so lange muss das Kabel fehlen, bevor umgeschaltet wird */
 
 void wlan_suchen(struct wlan *w)
@@ -158,32 +160,49 @@ static void ausschalten(int kabel_da)
     if (kabel_da) dhcp(LAN_PID, SIGUSR1);
 }
 
-/* Es gibt immer nur ein gespeichertes Netz. Es wird abgeschaltet gespeichert: sonst verbaende sich
-   wpa_supplicant beim naechsten Start des Radios auch bei gestecktem Kabel. */
-static int speichern(const char *ssid, const char *schluessel)
+static int datei_schreiben(void)
 {
-    char b[256], z[128], h[65];
-    int id, i;
-    wpa_ok("DISCONNECT");
-    if (wpa_ok("REMOVE_NETWORK all")) return -1;
-    if (ssid) {
-        if (wpa("ADD_NETWORK", b, sizeof b) || b[0] < '0' || b[0] > '9') return -1;
-        id = atoi(b);
-        for (i = 0; ssid[i]; i++) sprintf(h + 2 * i, "%02x", (unsigned char)ssid[i]);
-        snprintf(z, sizeof z, "SET_NETWORK %d ssid %s", id, h);
-        if (wpa_ok(z)) return -1;
-        if (*schluessel) snprintf(z, sizeof z, "SET_NETWORK %d psk \"%s\"", id, schluessel);
-        else snprintf(z, sizeof z, "SET_NETWORK %d key_mgmt NONE", id);
-        i = wpa_ok(z);
-        memset(z, 0, sizeof z);
-        if (i) return -1;
-        if (*schluessel) { snprintf(z, sizeof z, "SET_NETWORK %d key_mgmt WPA-PSK", id); if (wpa_ok(z)) return -1; }
-        snprintf(z, sizeof z, "SET_NETWORK %d scan_ssid 1", id);        /* auch versteckte Netze */
-        if (wpa_ok(z)) return -1;
-    }
-    i = wpa_ok("SAVE_CONFIG");
+    int i = wpa_ok("SAVE_CONFIG");
     chmod("/etc/wpa_supplicant.conf", 0600);
     return i;
+}
+
+static void entfernen(int id)
+{
+    char z[40];
+    snprintf(z, sizeof z, "REMOVE_NETWORK %d", id);
+    wpa_ok(z);
+}
+
+/* Alle anderen Netze loeschen, auch solche aus der alten Oberflaeche; -1 = wirklich alle */
+static int nur_dieses(int id)
+{
+    char b[4096], *z;
+    if (id < 0) return wpa_ok("REMOVE_NETWORK all");
+    if (wpa("LIST_NETWORKS", b, sizeof b)) return -1;
+    for (z = strchr(b, '\n'); z && *++z; z = strchr(z, '\n')) if (*z >= '0' && *z <= '9' && atoi(z) != id) entfernen(atoi(z));
+    return 0;
+}
+
+/* Neues Netz anlegen, noch abgeschaltet und nicht in der Datei: Nummer oder -1 */
+static int anlegen(const char *ssid, const char *schluessel)
+{
+    char b[256], z[128], h[65];
+    int id, i, schlecht;
+    if (wpa("ADD_NETWORK", b, sizeof b) || b[0] < '0' || b[0] > '9') return -1;
+    id = atoi(b);
+    for (i = 0; ssid[i]; i++) sprintf(h + 2 * i, "%02x", (unsigned char)ssid[i]);
+    snprintf(z, sizeof z, "SET_NETWORK %d ssid %s", id, h);
+    schlecht = wpa_ok(z);
+    if (*schluessel) snprintf(z, sizeof z, "SET_NETWORK %d psk \"%s\"", id, schluessel);
+    else snprintf(z, sizeof z, "SET_NETWORK %d key_mgmt NONE", id);
+    schlecht |= wpa_ok(z);
+    memset(z, 0, sizeof z);
+    if (*schluessel) { snprintf(z, sizeof z, "SET_NETWORK %d key_mgmt WPA-PSK", id); schlecht |= wpa_ok(z); }
+    snprintf(z, sizeof z, "SET_NETWORK %d scan_ssid 1", id);            /* auch versteckte Netze */
+    schlecht |= wpa_ok(z);
+    if (schlecht) { entfernen(id); return -1; }
+    return id;
 }
 
 void *wlan_thread(void *arg)
@@ -193,10 +212,13 @@ void *wlan_thread(void *arg)
     struct wlan *w = arg;
     static char b[16384];
     int aktiv = 0, id = -1, geaendert = 1, gesperrt = 0, fehler = 0;
-    int64_t kabel_t = zeit_us(), suche_t = 0;
+    int alt = -1;                   /* >= 0: id ist ein neues Netz auf Probe, alt das bisherige */
+    char altname[33] = "", gemeldet[32] = "";
+    int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
 
     while (!*w->ende) {
-        char ssid[33], neu[33], schluessel[64], zustand[32];
+        static char ssid[33];
+        char neu[33], schluessel[64], zustand[32];
         const char *stand;
         int suchen, waehlen, da = kabel();
         int64_t t = zeit_us();
@@ -210,16 +232,39 @@ void *wlan_thread(void *arg)
         pthread_mutex_unlock(&w->m);
 
         if (waehlen) {
-            if (aktiv) ausschalten(da);
-            aktiv = 0;
-            fehler = speichern(waehlen == 1 ? neu : NULL, schluessel) != 0;
-            fprintf(stderr, fehler ? "Wi-Fi not saved\n" : waehlen == 1 ? "Wi-Fi saved\n" : "Wi-Fi forgotten\n");
+            int probe = -1;
+            if (alt >= 0) { entfernen(id); id = alt; alt = -1; strcpy(ssid, altname); if (aktiv) ausschalten(da); aktiv = 0; }
+            fehler = 0;
+            if (waehlen == 1 && (probe = anlegen(neu, schluessel)) < 0) {
+                fehler = 1;
+                fprintf(stderr, "Wi-Fi not saved\n");
+            } else if (waehlen == 1 && !da && id >= 0) {
+                /* Ohne Kabel ist das bisherige Netz der einzige Weg zum Radio: erst loeschen, wenn das neue geht */
+                if (aktiv) ausschalten(da);
+                strcpy(altname, ssid);
+                alt = id;
+                id = probe;
+                strcpy(ssid, neu);
+                einschalten(id);
+                aktiv = 1;
+                probe_t = t;
+                fprintf(stderr, "Wi-Fi: trying the new network\n");
+            } else {
+                /* Es gibt immer nur ein gespeichertes Netz. Es wird abgeschaltet gespeichert: sonst verbaende sich
+                   wpa_supplicant beim naechsten Start des Radios auch bei gestecktem Kabel. */
+                if (aktiv) ausschalten(da);
+                aktiv = 0;
+                fehler = nur_dieses(probe) || datei_schreiben();
+                fprintf(stderr, fehler ? "Wi-Fi not saved\n" : waehlen == 1 ? "Wi-Fi saved\n" : "Wi-Fi forgotten\n");
+            }
+            such_seit = 0;
             geaendert = 1;
         }
         memset(schluessel, 0, sizeof schluessel);
         if (geaendert || aktiv || id < 0) {
-            if (wpa("LIST_NETWORKS", b, sizeof b)) { id = -1; ssid[0] = 0; }
-            else id = wlan_gespeichert(b, ssid, &gesperrt);
+            int n = wpa("LIST_NETWORKS", b, sizeof b) ? -1 : wlan_gespeichert(b, alt >= 0 ? id : -1, ssid, &gesperrt);
+            if (n < 0) { ssid[0] = 0; if (alt >= 0) alt = -1; }
+            id = n;
             pthread_mutex_lock(&w->m);
             strcpy(w->ssid, ssid);
             pthread_mutex_unlock(&w->m);
@@ -229,17 +274,42 @@ void *wlan_thread(void *arg)
         if (!aktiv && id >= 0 && t - kabel_t > KABEL_WEG_S * 1000000LL) { einschalten(id); aktiv = 1; }
         else if (aktiv && (da || id < 0)) { ausschalten(da); aktiv = 0; }
 
-        stand = fehler ? "Not saved" : id < 0 ? "Off" : "Ready";
+        stand = fehler == 1 ? "Not saved" : id < 0 ? "Off" : "Ready";
         if (aktiv) {
             wpa("STATUS", b, sizeof b);
             wlan_feld(b, "wpa_state", zustand, sizeof zustand);
-            if (strcmp(zustand, "COMPLETED")) stand = gesperrt ? "Check password" : "Connecting";
-            else {
+            if (strcmp(zustand, "COMPLETED")) {
+                /* Zwischen zwei Suchlaeufen meldet wpa_supplicant DISCONNECTED */
+                if (!strcmp(zustand, "SCANNING") || !strcmp(zustand, "DISCONNECTED") || !strcmp(zustand, "INACTIVE")) {
+                    strcpy(zustand, "searching");
+                    if (!such_seit) such_seit = t;
+                } else such_seit = 0;
+                stand = gesperrt ? "Check password" : such_seit && t - such_seit > SUCHE_S * 1000000LL ? "Not found" : "Connecting";
+            } else {
                 char ip[32];
+                such_seit = 0;
                 if (dhcp(WLAN_PID, 0)) rufen(holen);
                 stand = wlan_feld(b, "ip_address", ip, sizeof ip) ? "Connected" : "Getting address";
             }
+            if (strcmp(zustand, gemeldet)) { strcpy(gemeldet, zustand); fprintf(stderr, "Wi-Fi: %s\n", zustand); }
         }
+        if (alt >= 0 && aktiv && !strcmp(stand, "Connected")) {
+            nur_dieses(id);
+            alt = -1;
+            fprintf(stderr, datei_schreiben() ? "Wi-Fi not saved\n" : "Wi-Fi saved\n");
+        } else if (alt >= 0 && (da || t - probe_t > PROBE_S * 1000000LL)) {
+            fprintf(stderr, "Wi-Fi: the new network did not work (%s), back to the previous one\n", stand);
+            if (aktiv) ausschalten(da);
+            aktiv = 0;                  /* der naechste Durchlauf verbindet wieder mit dem alten */
+            entfernen(id);
+            id = alt;
+            alt = -1;
+            strcpy(ssid, altname);
+            fehler = 2;
+            geaendert = 1;
+        }
+        if (fehler == 2 && t - probe_t > 600 * 1000000LL) fehler = 0;
+        if (fehler == 2 && id >= 0) stand = "New one failed";
         if (suchen && wpa_ok("SCAN") == 0) suche_t = t;
         if (suchen || (suche_t && t - suche_t > 1000000)) {
             struct wlan_netz n[WLAN_MAX];

@@ -31,7 +31,7 @@ void wlan_vergessen(struct wlan *w);
 int wlan_liste(const char *scan, struct wlan_netz *n, int max);
 /* "name=wert"-Zeile aus STATUS */
 int wlan_feld(const char *status, const char *name, char *b, size_t n);
-/* Erstes gespeichertes Netz aus LIST_NETWORKS: Nummer oder -1 */
-int wlan_gespeichert(const char *liste, char ssid[33], int *gesperrt);
+/* Erstes gespeichertes Netz aus LIST_NETWORKS, mit nur >= 0 genau dieses: Nummer oder -1 */
+int wlan_gespeichert(const char *liste, int nur, char ssid[33], int *gesperrt);
 int wlan_eingabe_ok(const char *ssid, const char *schluessel);
 #endif

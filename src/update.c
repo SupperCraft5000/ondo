@@ -87,6 +87,14 @@ const char *update_einspielen(const char *ordner, const uint8_t *programm, size_
     return NULL;
 }
 
+void start_gewollt(void)
+{
+    char b[112];
+    if (!update_ordner()) return;
+    snprintf(b, sizeof b, "%s/versuche", update_ordner());
+    unlink(b);
+}
+
 const char *update_ordner(void)
 {
     static char o[80];

@@ -25,9 +25,11 @@ int main(void)
     PRUEFE(wlan_liste("", n, 4) == 0 && wlan_liste("FAIL\n", n, 4) == 0);
     PRUEFE(wlan_feld("bssid=x\nssid=Heim=1\nwpa_state=COMPLETED\n", "ssid", f, sizeof f) && !strcmp(f, "Heim=1"));
     PRUEFE(!wlan_feld("bssid=x\n", "ssid", f, sizeof f) && !*f);
-    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n3\tHeim\tany\t[TEMP-DISABLED]\n", ssid, &g) == 3 && g && !strcmp(ssid, "Heim"));
-    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n0\tHeim\tany\t[DISABLED]\n", ssid, &g) == 0 && !g);
-    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n", ssid, &g) == -1 && !*ssid);
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n3\tHeim\tany\t[TEMP-DISABLED]\n", -1, ssid, &g) == 3 && g && !strcmp(ssid, "Heim"));
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n0\tHeim\tany\t[DISABLED]\n", -1, ssid, &g) == 0 && !g);
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n", -1, ssid, &g) == -1 && !*ssid);
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n0\tHeim\tany\t[DISABLED]\n4\tNeu\tany\t[CURRENT]\n", 4, ssid, &g) == 4 && !strcmp(ssid, "Neu"));
+    PRUEFE(wlan_gespeichert("network id / ssid / bssid / flags\n0\tHeim\tany\t[DISABLED]\n", 4, ssid, &g) == -1 && !*ssid);
     PRUEFE(wlan_eingabe_ok("Heim", "12345678") && wlan_eingabe_ok("Heim", "") && !wlan_eingabe_ok("Heim", "1234567") && !wlan_eingabe_ok("", "12345678"));
     PRUEFE(!wlan_eingabe_ok("Heim", "1234567ü") && !wlan_eingabe_ok("Hei\nm", ""));
     srand(1);
@@ -37,7 +39,7 @@ int main(void)
         for (m = rand() % 6; m > 0; m--) if (l) b[rand() % l] = "\t\n\\x-"[rand() % 5];
         k = wlan_liste(b, n, 1 + rand() % WLAN_MAX);
         if (k < 0 || k > WLAN_MAX) { PRUEFE(0); break; }
-        wlan_gespeichert(b, ssid, &g);
+        wlan_gespeichert(b, -1, ssid, &g);
     }
     puts(fehler ? "FEHLER" : "OK WLAN");
     return fehler;

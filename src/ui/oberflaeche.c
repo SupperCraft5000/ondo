@@ -74,6 +74,8 @@ static const char *const deutsch[][2] = {
     {"Not saved", "Nicht gespeichert"},
     {"Check password", "Passwort prüfen"},
     {"Connecting", "Verbindet"},
+    {"Not found", "Nicht gefunden"},
+    {"New one failed", "Neues ging nicht"},
     {"Connected", "Verbunden"},
     {"Getting address", "Holt Adresse"},
     {"Wi-Fi, searching", "WLAN, Suche läuft"},

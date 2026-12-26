@@ -87,13 +87,14 @@ int wlan_feld(const char *s, const char *name, char *b, size_t n)
     return 0;
 }
 
-int wlan_gespeichert(const char *z, char ssid[33], int *gesperrt)
+int wlan_gespeichert(const char *z, int nur, char ssid[33], int *gesperrt)
 {
     ssid[0] = 0;
     *gesperrt = 0;
     for (z = strchr(z, '\n'); z && *++z; z = strchr(z, '\n')) {
         const char *ende = z + strcspn(z, "\n"), *bis, *b = spalte(z, ende, 1, &bis);
-        if (!b || ssid_lesen(b, bis, ssid)) continue;
+        if (!b || (nur >= 0 && atoi(z) != nur)) continue;
+        if (ssid_lesen(b, bis, ssid)) continue;
         *gesperrt = enthaelt(bis, ende, "[TEMP-DISABLED]");
         return atoi(z);
     }
