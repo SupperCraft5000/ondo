@@ -125,6 +125,7 @@ static void aktion(void *arg, enum aktion a, int w)
     case A_HOEHEN: e->hoehen = w; player_klang(p, e->bass, e->hoehen); break;
     case A_HELLIGKEIT: e->helligkeit = w; break;
     case A_STANDBY: e->standby = w; break;
+    case A_SPRACHE: e->sprache = w; break;
     case A_QUELLE: e->quelle = w; break;        /* wirkt nach dem Bestaetigen, siehe geraet_thread */
     case A_WLAN_SUCHEN: wlan_suchen(g->wlan); break;
     case A_WLAN_WAEHLEN: wlan_waehlen(g->wlan, u.ssid, u.text); break;
@@ -167,6 +168,7 @@ static void uebernehmen(struct modell *m, const struct einstellungen *e)
     m->hoehen = e->hoehen;
     m->helligkeit = e->helligkeit;
     m->standby = e->standby;
+    m->sprache = e->sprache;
     m->quelle = e->quelle;
 }
 

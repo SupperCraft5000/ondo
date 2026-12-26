@@ -12,6 +12,7 @@ struct einstellungen {
     int laut_max, kh_max;           /* Obergrenzen in Prozent: Lautsprecher, Kopfhoerer */
     int bass, hoehen;               /* dB */
     int helligkeit, standby;
+    int sprache;                    /* der Anzeige: 0 = Englisch, 1 = Deutsch */
 };
 /* Setzt Vorgaben und ueberschreibt sie mit gueltigen Werten der Datei; 0 = Datei gelesen */
 int einst_laden(struct einstellungen *e, const char *pfad);

@@ -20,6 +20,7 @@ The pictures show the real pages with sample data.
 - Synchronous playback with Snapcast (FLAC, PCM) or Sendspin (FLAC, PCM, encrypted). Switch between them in the menu.
 - Uses the original Logitech crossover, so the speakers are driven as intended
 - Bass and treble, separate volume limits for speaker and headphones
+- Display in English or German
 - Web page in English and German with all settings, statistics of the last hour and an optional password
 - Ethernet and Wi-Fi
 - Signed updates through the browser. If a new version keeps crashing, the previous one comes back.

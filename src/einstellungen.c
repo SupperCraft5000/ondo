@@ -16,6 +16,7 @@ static const struct { const char *name; size_t ort; int min, max, vorgabe; } zah
 #define Z(n, a, b, v) {#n, offsetof(struct einstellungen, n), a, b, v}
     Z(laut_max, 10, 100, 40), Z(kh_max, 10, 100, 40), Z(bass, -6, 6, 0), Z(hoehen, -6, 6, 0),
     Z(helligkeit, 1, 10, 7), Z(standby, 0, 1, 0), Z(quelle, 0, 1, 0), Z(laut, 0, 100, 20),
+    Z(sprache, 0, 1, 0),
 };
 static const struct { const char *name; size_t ort; const char *vorgabe; } texte[] = {
     {"server", offsetof(struct einstellungen, server), ""},

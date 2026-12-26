@@ -112,6 +112,23 @@ int main(void)
     PRUEFE(a_letzte == A_HOEHEN && a_wert == -6); foto("c_ton");
     taste(E_HEIM); PRUEFE(u.m.hoehen == 0);
     m = u.m; m.kopfhoerer = 0; ui_modell(&u, &m, t);
+    /* Deutsch: am Radio umstellen, dann alle Seiten; Titel bleiben, wie sie sind */
+    taste(E_HEIM); taste(E_DRUECKEN); for (i = 0; i < 9; i++) taste(E_RECHTS);
+    taste(E_DRUECKEN); taste(E_RECHTS); taste(E_RECHTS); taste(E_DRUECKEN); foto("h_sprache");
+    taste(E_RECHTS); PRUEFE(a_letzte == A_SPRACHE && a_wert == 1); taste(E_ZURUECK); PRUEFE(u.m.sprache == SPRACHE_EN);
+    taste(E_DRUECKEN); taste(E_RECHTS); taste(E_DRUECKEN); PRUEFE(u.m.sprache == SPRACHE_DE); foto("de_1");
+    for (i = 0; i < 9; i++) taste(E_RECHTS);
+    taste(E_DRUECKEN); foto("de_2"); a_letzte = -1; taste(E_DRUECKEN); PRUEFE(a_letzte == A_NEUSTART);
+    taste(E_ZURUECK); foto("de_3");
+    taste(E_LINKS); taste(E_DRUECKEN); foto("de_4");
+    taste(E_RECHTS); taste(E_RECHTS); taste(E_DRUECKEN); foto("de_5");
+    for (i = 0; i < 9; i++) taste(E_LINKS);
+    taste(E_DRUECKEN); foto("de_6"); taste(E_LAUTER); taste(E_LEISER); taste(E_LEISER); foto("de_7");
+    taste(E_HEIM); taste(E_DRUECKEN); taste(E_RECHTS); taste(E_RECHTS); taste(E_DRUECKEN); foto("de_8");
+    taste(E_HEIM); m = u.m; m.spielt = 0; strcpy(m.titel, "Ready"); ui_modell(&u, &m, t); foto("de_9");
+    m.titel[0] = 0; m.kopfhoerer = 1; m.verbunden = 0; ui_modell(&u, &m, t); foto("de_a"); warte(61); foto("de_b");
+    m.firmware = 43; ui_modell(&u, &m, t); foto("de_c");
+    m.firmware = 0; m.kopfhoerer = 0; m.verbunden = 1; ui_modell(&u, &m, t); taste(E_HEIM);
     /* Zufallsbedienung darf nicht abstuerzen, Werte bleiben im Rahmen */
     srand(1);
     for (i = 0; i < 200000; i++) {

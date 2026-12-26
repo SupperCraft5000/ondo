@@ -208,8 +208,8 @@ static size_t stand(struct web *w, char *aus, size_t max, int64_t jetzt)
     s = w->stat;
     pthread_mutex_unlock(&w->m);
     dazu(&t, "{\"passwort\":%d,\"laut\":%d,\"stumm\":%d,\"laut_max\":%d,\"kh_max\":%d,\"bass\":%d,\"hoehen\":%d,"
-         "\"helligkeit\":%d,\"standby\":%d,\"update\":%d,\"kopfhoerer\":%d,\"verbunden\":%d,\"spielt\":%d,\"steuerbar\":%d,\"quelle\":%d,\"wartet\":%d",
-         *e.passwort != 0, m.laut, m.stumm, e.laut_max, e.kh_max, e.bass, e.hoehen, e.helligkeit, e.standby, w->update != NULL,
+         "\"helligkeit\":%d,\"standby\":%d,\"sprache\":%d,\"update\":%d,\"kopfhoerer\":%d,\"verbunden\":%d,\"spielt\":%d,\"steuerbar\":%d,\"quelle\":%d,\"wartet\":%d",
+         *e.passwort != 0, m.laut, m.stumm, e.laut_max, e.kh_max, e.bass, e.hoehen, e.helligkeit, e.standby, e.sprache, w->update != NULL,
          m.kopfhoerer, m.verbunden, m.spielt, m.steuerbar, e.quelle, m.wartet);
     dazu_text(&t, "name", e.name);
     dazu_text(&t, "server", e.server);

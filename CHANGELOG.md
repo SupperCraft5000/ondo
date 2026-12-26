@@ -1,5 +1,9 @@
 # Changes
 
+## 0.6.0 – 2026-12-26
+
+- **Language:** the display speaks English or German. Choose it on the radio under Menu, System, or on the web page under Display.
+
 ## 0.5.1 – 2026-12-25
 
 - **Full update:** `Make Full Update.cmd` in the installer puts Ondo and the community firmware into one update file.

@@ -4,7 +4,7 @@
 param([switch]$Cable, [int]$Port = 8098)
 $l = [Net.HttpListener]::new(); $l.Prefixes.Add("http://localhost:$Port/"); $l.Start()
 $start = Get-Date; $pw = ''; $sid = ''
-$s = [ordered]@{ passwort = 0; laut = 34; stumm = 0; laut_max = 80; kh_max = 40; bass = 3; hoehen = 1; helligkeit = 7; standby = 0; update = 1; kopfhoerer = 0
+$s = [ordered]@{ passwort = 0; laut = 34; stumm = 0; laut_max = 80; kh_max = 40; bass = 3; hoehen = 1; helligkeit = 7; standby = 0; sprache = 0; update = 1; kopfhoerer = 0
     verbunden = 1; spielt = 1; steuerbar = 1; quelle = 1; wartet = 0; name = 'Kitchen'; server = '192.168.1.5'; sendspin = '192.168.1.2'; titel = "F$([char]0xfc)r Elise"
     interpret = 'Ludwig van Beethoven'; netz = $(if ($Cable) { 'Cable' } else { 'Wi-Fi' }); adresse = '192.168.1.20'; version = '0.5.0'; firmware = '9.0.2 r17164'
     wlan_ssid = 'Home'; wlan_stand = $(if ($Cable) { 'Ready' } else { 'Connected' }); wlan_sucht = 0

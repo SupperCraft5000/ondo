@@ -7,6 +7,7 @@
 
 enum { QUELLE_SNAPCAST, QUELLE_SENDSPIN };
 enum { STANDBY_UHR, STANDBY_AUS };
+enum { SPRACHE_EN, SPRACHE_DE };
 
 /* Was angezeigt wird. Der Aufrufer haelt es aktuell. */
 struct modell {
@@ -23,12 +24,13 @@ struct modell {
     char wlan_ssid[33], wlan_stand[24];
     int web_passwort;               /* gesetzt */
     int standby, helligkeit;        /* helligkeit 1..10 */
+    int sprache;
     int firmware;                   /* 0 = nichts, sonst Fortschritt des Firmware-Updates in Prozent + 1 */
 };
 
 /* Rechts/Links: Navigationsknopf. Lauter/Leiser: eigener Lautstaerkeknopf, wirkt auf jeder Seite. */
 enum ereignis { E_RECHTS, E_LINKS, E_DRUECKEN, E_ZURUECK, E_STUMM, E_LAUTER, E_LEISER, E_HEIM, E_AUSTASTE, E_ANZAHL };
-enum aktion { A_LAUT, A_STUMM, A_QUELLE, A_LAUT_MAX, A_STANDBY, A_HELLIGKEIT, A_KH_MAX, A_BASS, A_HOEHEN, A_NEUSTART, A_PASSWORT_WEG,
+enum aktion { A_LAUT, A_STUMM, A_QUELLE, A_LAUT_MAX, A_STANDBY, A_HELLIGKEIT, A_KH_MAX, A_BASS, A_HOEHEN, A_SPRACHE, A_NEUSTART, A_PASSWORT_WEG,
               A_WLAN_SUCHEN, A_WLAN_WAEHLEN };      /* waehlen: Name und Passwort stehen in ssid und text */
 
 struct oberflaeche {

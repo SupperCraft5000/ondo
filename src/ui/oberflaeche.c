@@ -18,7 +18,7 @@
 enum { S_WIEDERGABE, S_STANDBY, S_MENUE, S_TON, S_NETZ, S_SYSTEM, S_WLAN, S_TEXT };
 enum art { UNTER, WAHL, ZAHL, INFO, TUN };
 struct eintrag { const char *text; enum art art; int ziel; };   /* ziel: Seite oder Aktion */
-struct menue { const char *titel; int anzahl; struct eintrag e[5]; };
+struct menue { const char *titel; int anzahl; struct eintrag e[6]; };
 
 static const struct menue menues[] = {
     [S_MENUE] = {"Menu", 5, {
@@ -29,10 +29,72 @@ static const struct menue menues[] = {
         {"Headphones maximum", ZAHL, A_KH_MAX}, {"Bass", ZAHL, A_BASS}, {"Treble", ZAHL, A_HOEHEN}}},
     [S_NETZ] = {"Network", 5, {
         {"Connection", INFO, 1}, {"Address", INFO, 2}, {"Choose Wi-Fi", UNTER, S_WLAN}, {"Wi-Fi status", INFO, 5}, {"Clear web password", TUN, A_PASSWORT_WEG}}},
-    [S_SYSTEM] = {"System", 5, {
-        {"Brightness", ZAHL, A_HELLIGKEIT}, {"In standby", WAHL, A_STANDBY},
+    [S_SYSTEM] = {"System", 6, {
+        {"Brightness", ZAHL, A_HELLIGKEIT}, {"In standby", WAHL, A_STANDBY}, {"Language / Sprache", WAHL, A_SPRACHE},
         {"Name", INFO, 4}, {"Version", INFO, 3}, {"Restart", TUN, A_NEUSTART}}},
 };
+
+/* Texte der Anzeige: Im Programm stehen sie englisch, hier die deutsche Fassung. Was fehlt, ist in beiden Sprachen gleich.
+   Titel, Namen und Adressen kommen von aussen und laufen nie hier durch. */
+static const char *const deutsch[][2] = {
+    {"Menu", "Menü"},
+    {"Play via", "Wiedergabe über"},
+    {"Sound", "Klang"},
+    {"Network", "Netzwerk"},
+    {"Mute", "Stumm"},
+    {"Maximum volume", "Lautstärke maximal"},
+    {"Headphones maximum", "Kopfhörer maximal"},
+    {"Treble", "Höhen"},
+    {"Connection", "Verbindung"},
+    {"Address", "Adresse"},
+    {"Choose Wi-Fi", "WLAN wählen"},
+    {"Wi-Fi status", "WLAN-Zustand"},
+    {"Clear web password", "Web-Passwort löschen"},
+    {"Brightness", "Helligkeit"},
+    {"In standby", "Im Standby"},
+    {"Restart", "Neustart"},
+    {"Not approved yet", "Noch nicht erlaubt"},
+    {"Finding server", "Suche Server"},
+    {"Playing", "Wiedergabe"},
+    {"Ready", "Bereit"},
+    {"Allow it in Music Assistant", "In Music Assistant erlauben"},
+    {"Muted", "Stumm"},
+    {"Headphones", "Kopfhörer"},
+    {"Volume", "Lautstärke"},
+    {"On", "Ein"},
+    {"Off", "Aus"},
+    {"Clock", "Uhr"},
+    {"None", "Keins"},
+    {"Disconnected", "Getrennt"},
+    {"Sure?", "Sicher?"},
+    {"Cable", "Kabel"},
+    {"Wi-Fi", "WLAN"},
+    {"Not saved", "Nicht gespeichert"},
+    {"Check password", "Passwort prüfen"},
+    {"Connecting", "Verbindet"},
+    {"Connected", "Verbunden"},
+    {"Getting address", "Holt Adresse"},
+    {"Wi-Fi, searching", "WLAN, Suche läuft"},
+    {"Searching networks", "Suche Netze"},
+    {"No networks found", "Keine Netze gefunden"},
+    {"Open", "Offen"},
+    {"Unsupported", "Geht nicht"},
+    {"Password for %s", "Passwort für %s"},
+    {"Done", "Fertig"},
+    {"Space", "Leer"},
+    {"At least 8 characters", "Mindestens 8 Zeichen"},
+    {"Press: accept character", "Drücken: Zeichen übernehmen"},
+    {"Volume knob: 0-9, a-z, A-Z, Done", "Lautstärkeknopf: 0-9, a-z, A-Z, Fertig"},
+    {"New firmware", "Neue Firmware"},
+    {"Do not switch off", "Nicht ausschalten"},
+};
+
+static const char *wort(const struct modell *m, const char *t)
+{
+    size_t i;
+    if (m->sprache == SPRACHE_DE) for (i = 0; i < sizeof deutsch / sizeof *deutsch; i++) if (!strcmp(t, deutsch[i][0])) return deutsch[i][1];
+    return t;
+}
 
 /* Zeichenrad: "Fertig", dann alle Zeichen, die ein WLAN-Passwort haben darf */
 static const char zeichen[] = "\1" "0123456789" "abcdefghijklmnopqrstuvwxyz" "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -54,6 +116,7 @@ static int *feld(struct modell *m, int a, int *min, int *max, int *schritt)
     case A_BASS: *min = -6; *max = 6; return &m->bass;
     case A_HOEHEN: *min = -6; *max = 6; return &m->hoehen;
     case A_STANDBY: return &m->standby;
+    case A_SPRACHE: return &m->sprache;
     case A_HELLIGKEIT: *min = 1; *max = 10; return &m->helligkeit;
     }
     return NULL;
@@ -300,15 +363,15 @@ static void kopfzeile(struct bild *b, const struct modell *m, const char *links)
 
 static void zeichne_wiedergabe(struct bild *b, const struct modell *m)
 {
-    const char *titel = m->wartet ? "Not approved yet" : !m->verbunden ? "Finding server" : m->titel[0] ? m->titel : m->spielt ? "Playing" : "Ready";
-    const char *zweite = m->wartet ? "Allow it in Music Assistant" : !m->verbunden ? m->server : m->interpret;
+    const char *titel = m->wartet ? wort(m, "Not approved yet") : !m->verbunden ? wort(m, "Finding server") : m->titel[0] ? m->titel : wort(m, m->spielt ? "Playing" : "Ready");
+    const char *zweite = m->wartet ? wort(m, "Allow it in Music Assistant") : !m->verbunden ? m->server : m->interpret;
     char z[16];
     int breite = 146, voll = m->stumm ? 0 : m->laut * breite / 100;
 
     kopfzeile(b, m, m->quelle == QUELLE_SENDSPIN ? "Sendspin" : "Snapcast");
     bild_text(b, &schrift_titel, 18, 82, BILD_B - 36, HELL, titel);
     bild_text(b, &schrift_menue, 18, 122, BILD_B - 36, GRAU, zweite);
-    bild_text(b, &schrift_klein, 18, 204, 0, GRAU, m->stumm ? "Muted" : m->kopfhoerer ? "Headphones" : "Volume");
+    bild_text(b, &schrift_klein, 18, 204, 0, GRAU, wort(m, m->stumm ? "Muted" : m->kopfhoerer ? "Headphones" : "Volume"));
     bild_rund(b, 114, 212, breite, 6, 3, LINIE);
     if (voll > 5) bild_rund(b, 114, 212, voll, 6, 3, AKZENT);
     snprintf(z, sizeof z, "%d", m->laut);
@@ -320,12 +383,16 @@ static void zeichne_standby(struct bild *b, const struct modell *m)
     static const char *const tage[] = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
     static const char *const monate[] = {"January", "February", "March", "April", "May", "June", "July", "August",
                                          "September", "October", "November", "December"};
+    static const char *const tage_de[] = {"Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"};
+    static const char *const monate_de[] = {"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+                                            "September", "Oktober", "November", "Dezember"};
     char z[64];
     if (m->standby == STANDBY_AUS) { bild_flaeche(b, 0, 0, BILD_B, BILD_H_, 0); return; }
     uhrzeit(m, z, sizeof z);
     mitte(b, &schrift_uhr, 48, HELL, z);
     if (m->stunde < 0 || m->monat < 1 || m->monat > 12) return;
-    snprintf(z, sizeof z, "%s, %d %s", tage[m->wochentag % 7], m->tag, monate[m->monat - 1]);
+    if (m->sprache == SPRACHE_DE) snprintf(z, sizeof z, "%s, %d. %s", tage_de[m->wochentag % 7], m->tag, monate_de[m->monat - 1]);
+    else snprintf(z, sizeof z, "%s, %d %s", tage[m->wochentag % 7], m->tag, monate[m->monat - 1]);
     mitte(b, &schrift_menue, 164, GRAU, z);
 }
 
@@ -333,13 +400,14 @@ static void wert(const struct modell *m, const struct eintrag *e, char *z, size_
 {
     *z = 0;
     if (e->art == INFO) {
-        const char *const t[] = {m->server, m->netz, m->adresse, m->version, m->name, m->wlan_stand};
+        const char *const t[] = {m->server, wort(m, m->netz), m->adresse, m->version, m->name, wort(m, m->wlan_stand)};
         snprintf(z, n, e->ziel == 3 ? "Ondo %s" : "%s", t[e->ziel][0] ? t[e->ziel] : "\xe2\x80\x93");
     } else if (e->art == WAHL || e->art == ZAHL) {
         switch (e->ziel) {
         case A_QUELLE: snprintf(z, n, "%s", m->quelle == QUELLE_SENDSPIN ? "Sendspin" : "Snapcast"); break;
-        case A_STUMM: snprintf(z, n, "%s", m->stumm ? "On" : "Off"); break;
-        case A_STANDBY: snprintf(z, n, "%s", m->standby == STANDBY_AUS ? "Off" : "Clock"); break;
+        case A_STUMM: snprintf(z, n, "%s", wort(m, m->stumm ? "On" : "Off")); break;
+        case A_STANDBY: snprintf(z, n, "%s", wort(m, m->standby == STANDBY_AUS ? "Off" : "Clock")); break;
+        case A_SPRACHE: snprintf(z, n, "%s", m->sprache == SPRACHE_DE ? "Deutsch" : "English"); break;
         case A_LAUT_MAX: snprintf(z, n, "%d", m->laut_max); break;
         case A_KH_MAX: snprintf(z, n, "%d", m->kh_max); break;
         case A_BASS: snprintf(z, n, m->bass ? "%+d dB" : "%d dB", m->bass); break;
@@ -347,34 +415,40 @@ static void wert(const struct modell *m, const struct eintrag *e, char *z, size_
         case A_HELLIGKEIT: snprintf(z, n, "%d", m->helligkeit); break;
         }
     } else if (e->art == TUN && e->ziel == A_PASSWORT_WEG && !m->web_passwort) {
-        snprintf(z, n, "None");
+        snprintf(z, n, "%s", wort(m, "None"));
     } else if (e->ziel == S_WLAN && e->art == UNTER) {
         snprintf(z, n, "%s", m->wlan_ssid[0] ? m->wlan_ssid : "\xe2\x80\x93");
     } else if (e->ziel == S_NETZ && e->art == UNTER) {
-        snprintf(z, n, "%s", m->netz[0] ? m->netz : "Disconnected");
+        snprintf(z, n, "%s", wort(m, m->netz[0] ? m->netz : "Disconnected"));
     }
 }
 
 static void zeichne_menue(struct bild *b, const struct oberflaeche *u)
 {
     const struct menue *m = &menues[u->seite];
-    int i;
-    kopfzeile(b, &u->m, m->titel);
-    for (i = 0; i < m->anzahl; i++) {
-        int y = 42 + i * 38, gewaehlt = i == u->wahl[u->seite], aendern = gewaehlt && u->aendern, tb, wb;
+    int i, w = u->wahl[u->seite], ab = w < ZEILEN ? 0 : w - ZEILEN + 1;
+    kopfzeile(b, &u->m, wort(&u->m, m->titel));
+    if (m->anzahl > ZEILEN) {           /* zeigt, dass es mehr Zeilen gibt */
+        int h = 188 * ZEILEN / m->anzahl;
+        bild_rund(b, BILD_B - 5, 42, 3, 188, 1, LINIE);
+        bild_rund(b, BILD_B - 5, 42 + (188 - h) * ab / (m->anzahl - ZEILEN), 3, h, 1, GRAU);
+    }
+    for (i = ab; i < m->anzahl && i < ab + ZEILEN; i++) {
+        int y = 42 + (i - ab) * 38, gewaehlt = i == w, aendern = gewaehlt && u->aendern, tb, wb;
+        const char *text = wort(&u->m, m->e[i].text);
         char z[96];
         wert(&u->m, &m->e[i], z, sizeof z);
-        if (aendern && m->e[i].art == TUN) strcpy(z, "Sure?");
-        tb = text_breite(&schrift_menue, m->e[i].text);
+        if (aendern && m->e[i].art == TUN) strcpy(z, wort(&u->m, "Sure?"));
+        tb = text_breite(&schrift_menue, text);
         wb = 280 - tb - 16;
         if (gewaehlt) bild_rund(b, 8, y, BILD_B - 16, 36, 8, AKZENT);
         if (aendern) {
             /* nur der Wert ist hervorgehoben, solange der Drehknopf ihn aendert */
-            int w = text_breite(&schrift_menue, z) + 24;
+            int zb = text_breite(&schrift_menue, z) + 24;
             bild_rund(b, 8, y, BILD_B - 16, 36, 8, LINIE);
-            bild_rund(b, BILD_B - 8 - w, y, w, 36, 8, AKZENT);
+            bild_rund(b, BILD_B - 8 - zb, y, zb, 36, 8, AKZENT);
         }
-        bild_text(b, &schrift_menue, 20, y + 7, 0, gewaehlt && !aendern ? AUF_AKZENT : HELL, m->e[i].text);
+        bild_text(b, &schrift_menue, 20, y + 7, 0, gewaehlt && !aendern ? AUF_AKZENT : HELL, text);
         rechts(b, &schrift_menue, BILD_B - 20, y + 7, wb, gewaehlt ? AUF_AKZENT : GRAU, z);
     }
 }
@@ -383,12 +457,12 @@ static void zeichne_netze(struct bild *b, const struct oberflaeche *u)
 {
     const struct modell *m = &u->m;
     int i, k, w = u->wahl[S_WLAN], ab = w < ZEILEN ? 0 : w - ZEILEN + 1;
-    kopfzeile(b, m, m->wlan_sucht ? "Wi-Fi, searching" : "Wi-Fi");
-    if (!m->netze_anzahl) bild_text(b, &schrift_menue, 20, 49, 280, GRAU, m->wlan_sucht ? "Searching networks" : "No networks found");
+    kopfzeile(b, m, wort(m, m->wlan_sucht ? "Wi-Fi, searching" : "Wi-Fi"));
+    if (!m->netze_anzahl) bild_text(b, &schrift_menue, 20, 49, 280, GRAU, wort(m, m->wlan_sucht ? "Searching networks" : "No networks found"));
     for (i = ab; i < m->netze_anzahl && i < ab + ZEILEN; i++) {
         const struct wlan_netz *n = &m->netze[i];
         int y = 42 + (i - ab) * 38, an = i == w;
-        const char *z = n->art == WLAN_OFFEN ? "Open" : n->art == WLAN_UNGEEIGNET ? "Unsupported" : "";
+        const char *z = n->art == WLAN_OFFEN ? wort(m, "Open") : n->art == WLAN_UNGEEIGNET ? wort(m, "Unsupported") : "";
         int zb = *z ? text_breite(&schrift_klein, z) + 12 : 0;
         if (an) bild_rund(b, 8, y, BILD_B - 16, 36, 8, AKZENT);
         bild_text(b, &schrift_menue, 20, y + 7, 240 - zb, an ? AUF_AKZENT : n->art == WLAN_UNGEEIGNET ? GRAU : HELL, n->ssid);
@@ -400,10 +474,11 @@ static void zeichne_netze(struct bild *b, const struct oberflaeche *u)
 
 static void zeichne_text(struct bild *b, const struct oberflaeche *u)
 {
+    const struct modell *m = &u->m;
     const char *t = u->text;
     char z[80];
     int i;
-    snprintf(z, sizeof z, "Password for %s", u->ssid);
+    snprintf(z, sizeof z, wort(m, "Password for %s"), u->ssid);
     bild_text(b, &schrift_klein, 18, 12, 284, GRAU, z);
     bild_rund(b, 12, 46, BILD_B - 24, 40, 8, LINIE);
     while (text_breite(&schrift_menue, t) > 262) t++;       /* nur ASCII; das Ende zeigen */
@@ -414,13 +489,13 @@ static void zeichne_text(struct bild *b, const struct oberflaeche *u)
         const struct schrift *s = i ? &schrift_menue : &schrift_titel;
         const char *x;
         z[0] = zeichen[c]; z[1] = 0;
-        x = c == 0 ? (i ? "OK" : "Done") : z[0] == ' ' ? (i ? "_" : "Space") : z;
+        x = c == 0 ? (i ? "OK" : wort(m, "Done")) : z[0] == ' ' ? (i ? "_" : wort(m, "Space")) : z;
         if (!i) { int l = text_breite(s, x) + 24; bild_rund(b, mitte_x - l / 2, 110, l, 48, 8, AKZENT); }
         else if (!u->zeichen && (i == 1 || i == -1)) continue;      /* "Fertig" braucht mehr Platz */
         bild_text(b, s, mitte_x - text_breite(s, x) / 2, i ? 123 : 119, 0, i ? GRAU : AUF_AKZENT, x);
     }
-    mitte(b, &schrift_klein, 178, u->zu_kurz ? HELL : GRAU, u->zu_kurz ? "At least 8 characters" : "Press: accept character");
-    mitte(b, &schrift_klein, 204, GRAU, "Volume knob: 0-9, a-z, A-Z, Done");
+    mitte(b, &schrift_klein, 178, u->zu_kurz ? HELL : GRAU, wort(m, u->zu_kurz ? "At least 8 characters" : "Press: accept character"));
+    mitte(b, &schrift_klein, 204, GRAU, wort(m, "Volume knob: 0-9, a-z, A-Z, Done"));
 }
 
 static void zeichne_start(struct bild *b)
@@ -433,12 +508,12 @@ static void zeichne_firmware(struct bild *b, const struct modell *m)
 {
     char z[16];
     int p = m->firmware - 1;
-    mitte(b, &schrift_titel, 58, HELL, "New firmware");
+    mitte(b, &schrift_titel, 58, HELL, wort(m, "New firmware"));
     bild_rund(b, 40, 112, 240, 12, 6, LINIE);
     if (p >= 5) bild_rund(b, 40, 112, p * 240 / 100, 12, 6, AKZENT);
     snprintf(z, sizeof z, "%d %%", p);
     mitte(b, &schrift_klein, 134, GRAU, z);
-    mitte(b, &schrift_klein, 180, HELL, "Do not switch off");
+    mitte(b, &schrift_klein, 180, HELL, wort(m, "Do not switch off"));
 }
 
 void ui_zeichnen(struct oberflaeche *u, struct bild *b)
