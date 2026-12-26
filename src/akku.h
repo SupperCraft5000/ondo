@@ -2,7 +2,7 @@
 #ifndef AKKU_H
 #define AKKU_H
 #include <stdint.h>
-enum { AKKU_KEINER, AKKU_BETRIEB, AKKU_LAEDT, AKKU_VOLL };      /* die letzten beiden: am Netzteil */
+enum { AKKU_KEINER, AKKU_BETRIEB, AKKU_LAEDT, AKKU_VOLL, AKKU_NETZ };       /* ab LAEDT am Netzteil; NETZ: laedt gerade nicht, ist aber nicht voll */
 #define AKKU_WARNUNG 10             /* Prozent */
 #define AKKU_UPDATE 20              /* darunter kein Update ohne Netzteil */
 #define AKKU_AUS_US 120000000LL     /* so lange nach "leer" schaltet sich das Radio aus */

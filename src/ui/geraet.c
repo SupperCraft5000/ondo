@@ -442,7 +442,7 @@ void *geraet_thread(void *arg)
                 int art = m.akku.art;
                 akku_lesen(&m.akku);
                 akku_t = t + 10000000;
-                if (m.akku.art != art) fprintf(stderr, "Battery: %s, %d %%\n", m.akku.art == AKKU_KEINER ? "none" : m.akku.art == AKKU_BETRIEB ? "in use" : m.akku.art == AKKU_LAEDT ? "charging" : "full", m.akku.prozent);
+                if (m.akku.art != art) fprintf(stderr, "Battery: %s, %d %%\n", m.akku.art == AKKU_KEINER ? "none" : m.akku.art == AKKU_BETRIEB ? "in use" : m.akku.art == AKKU_LAEDT ? "charging" : m.akku.art == AKKU_VOLL ? "full" : "plugged in", m.akku.prozent);
             }
             if (!m.firmware && !g->web->neue_fassung) switch (akku_takt(&wache, &m.akku, t)) {
                 case AKKU_HINWEIS: meldung.hinweis = "Battery is low"; meldung.bis = t + 10000000; break;

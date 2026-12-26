@@ -5,8 +5,8 @@ void akku_deuten(struct akku *a, int zustand, int ladung, int kapazitaet)
     int p = kapazitaet > 0 && ladung > 0 ? (int)((int64_t)ladung * 100 / kapazitaet) : 0;
     a->prozent = p > 100 ? 100 : p;
     a->leer = 0;
-    /* 1 = keiner, 2 = am Netz und fertig, 3 = entlaedt, 3 + 32 = entlaedt und gleich leer, 8 = laedt, 8 + 16 = Laden pausiert */
-    if (zustand == 2) { a->art = AKKU_VOLL; a->prozent = 100; }
+    /* 1 = keiner, 2 = am Netz, laedt nicht: fertig oder eben erst eingesteckt, 3 = entlaedt, 3 + 32 = entlaedt und gleich leer, 8 = laedt, 8 + 16 = Laden pausiert */
+    if (zustand == 2) { a->art = a->prozent >= 95 ? AKKU_VOLL : AKKU_NETZ; }
     else if (zustand == 3 || zustand == 35) { a->art = AKKU_BETRIEB; a->leer = zustand == 35; }
     else if (zustand > 0 && zustand & 8) a->art = AKKU_LAEDT;
     else { a->art = AKKU_KEINER; a->prozent = 0; }

@@ -11,7 +11,8 @@ int main(void)
     akku_deuten(&a, 1, 800, 2000); PRUEFE(a.art == AKKU_KEINER && !akku_schwach(&a, 100));      /* so meldet es ein Radio ohne Akku */
     akku_deuten(&a, -1, 5, 2000); PRUEFE(a.art == AKKU_KEINER);
     akku_deuten(&a, 0, 5, 2000); PRUEFE(a.art == AKKU_KEINER);
-    akku_deuten(&a, 2, 1900, 2000); PRUEFE(a.art == AKKU_VOLL && a.prozent == 100);
+    akku_deuten(&a, 2, 1900, 2000); PRUEFE(a.art == AKKU_VOLL && a.prozent == 95);
+    akku_deuten(&a, 2, 641, 2000); PRUEFE(a.art == AKKU_NETZ && a.prozent == 32 && !akku_schwach(&a, 50));      /* die ersten Sekunden am Netzteil */
     akku_deuten(&a, 8, 100, 2000); PRUEFE(a.art == AKKU_LAEDT && a.prozent == 5 && !akku_schwach(&a, 20));
     akku_deuten(&a, 24, 1000, 2000); PRUEFE(a.art == AKKU_LAEDT && a.prozent == 50);
     akku_deuten(&a, 3, 2100, 2000); PRUEFE(a.art == AKKU_BETRIEB && a.prozent == 100);
