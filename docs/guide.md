@@ -51,13 +51,14 @@ A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/gettin
 | Home | Back to the start page |
 | Play/pause, next, previous | Control the playback, if the server allows it |
 | Power | Standby |
+| Keys 1 to 6 | Start the assigned station, also from standby |
 
 | Menu | Contents |
 |---|---|
 | Play via | Snapcast or Sendspin |
 | Sound | Mute, maximum volume, maximum for headphones, bass, treble |
 | Network | Connection, address, Wi-Fi, clear the web password |
-| System | Brightness, clock in standby, player view (sound bars, cover or ring), language (English or German), name, version, restart |
+| System | Brightness, clock in standby, player view (sound bars, cover or ring), language (English or German), time zone, name, version, reset settings, restart |
 
 Titles and playback control need a server that offers them. Music Assistant does so with Sendspin and with its built-in Snapserver.
 
@@ -72,9 +73,22 @@ Open the address that the radio shows under Menu > Network. The page works on ph
 
 - **Home:** state, statistics, playback and volume
 - **Sound:** bass, treble and volume limits
-- **Display:** brightness, standby, player view and language of the display
+- **Display:** brightness, standby, player view, language and time zone of the display
+- **Keys:** stations for the preset keys
 - **Network:** name, server, Wi-Fi, pairing with Music Assistant
-- **System:** update, password, restart
+- **System:** update, password, restart, reset settings
+
+### Preset keys
+
+The keys 1 to 6 start radio stations and playlists from the library of Music Assistant. The radio has to be a player there, through Sendspin or its built-in Snapserver.
+
+1. In Music Assistant, open your profile and create a token under "Long-lived access tokens".
+2. On the web page of the radio, open Keys, paste the token and save.
+3. Choose a station or playlist for each key. The list shows up to 50 of each.
+
+A key replaces the queue of the player. If the radio plays in a group, the whole group changes.
+The token allows control of Music Assistant, so a separate user without admin rights is best. The radio stores it in its settings file and never shows it again.
+It travels unencrypted through your home network. Enter the address of Music Assistant under Network, so that the radio does not have to search for it.
 
 ### Statistics
 
@@ -99,6 +113,8 @@ Forgotten? Choose Menu > Network > Clear web password on the radio.
 1. Download `ondo-<version>.update` from the [latest release](https://github.com/SupperCraft5000/ondo/releases/latest).
 2. On the web page, open System, choose the file and confirm.
 
+The web page tells you when there is a new version. For this, your browser asks GitHub at most once every six hours. The radio itself does not. You can turn it off under System.
+
 ### Ondo and firmware in one file
 
 If the radio still has an older firmware 9.x, this updates both in one go. The radio needs Ondo 0.4.0 or later.
@@ -112,6 +128,11 @@ The page only sends what the radio needs. Keep the file to yourself, because it 
 ### Good to know
 
 Settings are kept. The radio only accepts signed files. If a new version crashes three times within its first two minutes, the previous one comes back.
+
+## Resetting the settings
+
+Menu > System > Reset settings, or System on the web page. This deletes name, server, web password, access key, preset keys and all other settings of Ondo.
+Ondo, the Wi-Fi and the pairing with Music Assistant stay.
 
 ## Removing Ondo
 

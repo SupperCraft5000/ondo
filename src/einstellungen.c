@@ -1,4 +1,5 @@
 #include "einstellungen.h"
+#include "zonen.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,18 +12,20 @@
 #include <unistd.h>
 #endif
 
-#define TEXT 64
+#define TEXT TEXT_LAENGE
 static const struct { const char *name; size_t ort; int min, max, vorgabe; } zahlen[] = {
 #define Z(n, a, b, v) {#n, offsetof(struct einstellungen, n), a, b, v}
     Z(laut_max, 10, 100, 40), Z(kh_max, 10, 100, 40), Z(bass, -6, 6, 0), Z(hoehen, -6, 6, 0),
     Z(helligkeit, 1, 10, 7), Z(standby, 0, 1, 0), Z(quelle, 0, 1, 0), Z(laut, 0, 100, 20),
-    Z(sprache, 0, 1, 0), Z(ansicht, 0, 2, 2),
+    Z(sprache, 0, 1, 0), Z(ansicht, 0, 2, 2), Z(version_pruefen, 0, 1, 1),
 };
-static const struct { const char *name; size_t ort; const char *vorgabe; } texte[] = {
-    {"server", offsetof(struct einstellungen, server), ""},
-    {"name", offsetof(struct einstellungen, name), "Ondo"},
-    {"sendspin", offsetof(struct einstellungen, sendspin), ""},
-    {"passwort", offsetof(struct einstellungen, passwort), ""},
+static int adresse_ok(const char *s), passwort_ok(const char *s), schluessel_ok(const char *s), zone_ok(const char *s), text_leer_ok(const char *s);
+static const struct { const char *name; size_t ort; const char *vorgabe; int (*ok)(const char *); } texte[] = {
+#define T(n, v, ok) {#n, offsetof(struct einstellungen, n), v, ok}
+#define TASTE(i) {"taste" #i, offsetof(struct einstellungen, taste[i - 1]), "", uri_ok}, {"taste" #i "_name", offsetof(struct einstellungen, taste_name[i - 1]), "", text_leer_ok}
+    T(server, "", text_leer_ok), T(name, "Ondo", einst_text_ok), T(sendspin, "", adresse_ok), T(passwort, "", passwort_ok),
+    T(ma_schluessel, "", schluessel_ok), T(zeitzone, "Berlin", zone_ok),
+    TASTE(1), TASTE(2), TASTE(3), TASTE(4), TASTE(5), TASTE(6),
 };
 #define ANZAHL(a) (sizeof a / sizeof *a)
 #define ZAHL(e, i) (*(int *)((char *)(e) + zahlen[i].ort))
@@ -55,6 +58,24 @@ static int passwort_ok(const char *s)
     return i == PASSWORT_LAENGE - 1;
 }
 
+static int text_leer_ok(const char *s) { return !*s || einst_text_ok(s); }
+static int zone_ok(const char *s) { return zone_nummer(s) >= 0; }
+
+static int schluessel_ok(const char *s)
+{
+    size_t n = strspn(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_~+/=");
+    return !s[n] && n < SCHLUESSEL_LAENGE;
+}
+
+int uri_ok(const char *s)
+{
+    size_t n = strlen(s);
+    if (!n) return 1;
+    if (n >= URI_LAENGE || !strstr(s, "://")) return 0;
+    for (; *s; s++) if ((unsigned char)*s <= 32 || *s == '"' || *s == '\\') return 0;
+    return 1;
+}
+
 int einst_setzen(struct einstellungen *e, const char *name, const char *w)
 {
     size_t i;
@@ -66,21 +87,26 @@ int einst_setzen(struct einstellungen *e, const char *name, const char *w)
         return 0;
     }
     for (i = 0; i < ANZAHL(texte); i++) if (!strcmp(name, texte[i].name)) {
-        if (!strcmp(name, "passwort") ? !passwort_ok(w) : !strcmp(name, "sendspin") ? !adresse_ok(w) : (*w || strcmp(name, "server")) && !einst_text_ok(w)) return -1;
+        if (!texte[i].ok(w)) return -1;
         strcpy(STR(e, i), w);
         return 0;
     }
     return -1;
 }
 
-int einst_laden(struct einstellungen *e, const char *pfad)
+void einst_vorgaben(struct einstellungen *e)
 {
-    char z[256];
     size_t i;
-    FILE *f;
     memset(e, 0, sizeof *e);
     for (i = 0; i < ANZAHL(zahlen); i++) ZAHL(e, i) = zahlen[i].vorgabe;
     for (i = 0; i < ANZAHL(texte); i++) strcpy(STR(e, i), texte[i].vorgabe);
+}
+
+int einst_laden(struct einstellungen *e, const char *pfad)
+{
+    char z[SCHLUESSEL_LAENGE + 64];
+    FILE *f;
+    einst_vorgaben(e);
     if (!(f = fopen(pfad, "r"))) return -1;
     while (fgets(z, sizeof z, f)) {
         char *w = strchr(z, '=');

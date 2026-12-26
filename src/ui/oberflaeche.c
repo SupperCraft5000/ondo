@@ -1,4 +1,5 @@
 #include "oberflaeche.h"
+#include "../zonen.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -18,7 +19,7 @@
 enum { S_WIEDERGABE, S_STANDBY, S_MENUE, S_TON, S_NETZ, S_SYSTEM, S_WLAN, S_TEXT };
 enum art { UNTER, WAHL, ZAHL, INFO, TUN };
 struct eintrag { const char *text; enum art art; int ziel; };   /* ziel: Seite oder Aktion */
-struct menue { const char *titel; int anzahl; struct eintrag e[7]; };
+struct menue { const char *titel; int anzahl; struct eintrag e[9]; };
 
 static const struct menue menues[] = {
     [S_MENUE] = {"Menu", 5, {
@@ -29,9 +30,10 @@ static const struct menue menues[] = {
         {"Headphones maximum", ZAHL, A_KH_MAX}, {"Bass", ZAHL, A_BASS}, {"Treble", ZAHL, A_HOEHEN}}},
     [S_NETZ] = {"Network", 5, {
         {"Connection", INFO, 1}, {"Address", INFO, 2}, {"Choose Wi-Fi", UNTER, S_WLAN}, {"Wi-Fi status", INFO, 5}, {"Clear web password", TUN, A_PASSWORT_WEG}}},
-    [S_SYSTEM] = {"System", 7, {
+    [S_SYSTEM] = {"System", 9, {
         {"Brightness", ZAHL, A_HELLIGKEIT}, {"Player view", WAHL, A_ANSICHT}, {"In standby", WAHL, A_STANDBY}, {"Language / Sprache", WAHL, A_SPRACHE},
-        {"Name", INFO, 4}, {"Version", INFO, 3}, {"Restart", TUN, A_NEUSTART}}},
+        {"Time zone", WAHL, A_ZEITZONE},
+        {"Name", INFO, 4}, {"Version", INFO, 3}, {"Reset settings", TUN, A_ZURUECKSETZEN}, {"Restart", TUN, A_NEUSTART}}},
 };
 
 /* Texte der Anzeige: Im Programm stehen sie englisch, hier die deutsche Fassung. Was fehlt, ist in beiden Sprachen gleich.
@@ -54,7 +56,15 @@ static const char *const deutsch[][2] = {
     {"Player view", "Player-Ansicht"},
     {"Sound bars", "Klangbalken"},
     {"In standby", "Im Standby"},
+    {"Time zone", "Zeitzone"},
+    {"Reset settings", "Zurücksetzen"},
     {"Restart", "Neustart"},
+    {"No station on this key", "Taste nicht belegt"},
+    {"Access key is missing", "Zugangsschlüssel fehlt"},
+    {"Access key is not valid", "Zugangsschlüssel ungültig"},
+    {"Music Assistant not reachable", "Music Assistant nicht da"},
+    {"Radio not found in Music Assistant", "Radio dort nicht gefunden"},
+    {"Music Assistant refused", "Music Assistant lehnt ab"},
     {"Not approved yet", "Noch nicht erlaubt"},
     {"Finding server", "Suche Server"},
     {"Playing", "Wiedergabe"},
@@ -121,6 +131,7 @@ static int *feld(struct modell *m, int a, int *min, int *max, int *schritt)
     case A_HOEHEN: *min = -6; *max = 6; return &m->hoehen;
     case A_STANDBY: return &m->standby;
     case A_SPRACHE: return &m->sprache;
+    case A_ZEITZONE: *max = ZONEN - 1; return &m->zeitzone;
     case A_ANSICHT: *max = ANSICHT_BALKEN; return &m->ansicht;
     case A_HELLIGKEIT: *min = 1; *max = 10; return &m->helligkeit;
     }
@@ -280,6 +291,13 @@ void ui_ereignis(struct oberflaeche *u, enum ereignis e, int64_t t)
         return;
     }
     if (u->seite == S_TEXT && e != E_HEIM) { texteingabe(u, e); return; }
+    if (e >= E_STATION1 && e <= E_STATION6) {
+        if (u->aendern) abbrechen(u);
+        if (u->m.stumm) drehen(u, A_STUMM, -1);
+        seite(u, S_WIEDERGABE);
+        u->aktion(u->arg, A_STATION, (int)e - E_STATION1);
+        return;
+    }
     if (e == E_LAUTER || e == E_LEISER) {
         if (u->aendern) abbrechen(u);
         lauter(u, e == E_LAUTER ? 1 : -1);
@@ -457,6 +475,16 @@ static void zeichne_balken(struct bild *b, const struct oberflaeche *u)
     }
 }
 
+/* Nach einer Stationstaste: Balken am unteren Rand anstelle der Lautstaerke */
+static void zeichne_meldung(struct bild *b, const struct modell *m)
+{
+    const char *t = m->hinweis ? wort(m, m->hinweis) : m->station;
+    if (!*t) return;
+    bild_flaeche(b, 0, 194, BILD_B, BILD_H_ - 194, GRUND);
+    bild_rund(b, 8, 197, BILD_B - 16, 36, 8, m->hinweis ? LINIE : AKZENT);
+    bild_text(b, &schrift_menue, 20, 204, BILD_B - 40, m->hinweis ? HELL : AUF_AKZENT, t);
+}
+
 static void zeichne_wiedergabe(struct bild *b, const struct oberflaeche *u)
 {
     const struct modell *m = &u->m;
@@ -547,6 +575,7 @@ static void wert(const struct modell *m, const struct eintrag *e, char *z, size_
         case A_STUMM: snprintf(z, n, "%s", wort(m, m->stumm ? "On" : "Off")); break;
         case A_STANDBY: snprintf(z, n, "%s", wort(m, m->standby == STANDBY_AUS ? "Off" : "Clock")); break;
         case A_SPRACHE: snprintf(z, n, "%s", m->sprache == SPRACHE_DE ? "Deutsch" : "English"); break;
+        case A_ZEITZONE: snprintf(z, n, "%s", zonen[m->zeitzone].name); break;
         case A_ANSICHT: snprintf(z, n, "%s", wort(m, m->ansicht == ANSICHT_COVER ? "Cover" : m->ansicht == ANSICHT_RING ? "Ring" : "Sound bars")); break;
         case A_LAUT_MAX: snprintf(z, n, "%d", m->laut_max); break;
         case A_KH_MAX: snprintf(z, n, "%d", m->kh_max); break;
@@ -661,7 +690,7 @@ void ui_zeichnen(struct oberflaeche *u, struct bild *b)
     bild_flaeche(b, 0, 0, BILD_B, BILD_H_, GRUND);
     if (u->m.firmware) zeichne_firmware(b, &u->m);
     else if (u->start_us) zeichne_start(b);
-    else if (u->seite == S_WIEDERGABE) zeichne_wiedergabe(b, u);
+    else if (u->seite == S_WIEDERGABE) { zeichne_wiedergabe(b, u); zeichne_meldung(b, &u->m); }
     else if (u->seite == S_STANDBY) zeichne_standby(b, &u->m);
     else if (u->seite == S_WLAN) zeichne_netze(b, u);
     else if (u->seite == S_TEXT) zeichne_text(b, u);

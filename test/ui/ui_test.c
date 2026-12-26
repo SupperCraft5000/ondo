@@ -139,6 +139,17 @@ int main(void)
     m.titel[0] = 0; m.kopfhoerer = 1; m.verbunden = 0; ui_modell(&u, &m, t); foto("de_a"); warte(61); foto("de_b");
     m.firmware = 43; ui_modell(&u, &m, t); foto("de_c");
     m.firmware = 0; m.kopfhoerer = 0; m.verbunden = 1; ui_modell(&u, &m, t); taste(E_HEIM);
+    /* Stationstasten: aus jeder Seite heraus, wecken auch aus dem Standby; nicht waehrend der Passworteingabe */
+    taste(E_AUSTASTE); PRUEFE(u.m.stumm); taste(E_STATION3); PRUEFE(a_letzte == A_STATION && a_wert == 2 && !u.m.stumm && ui_helligkeit(&u) == 7);
+    m = u.m; strcpy(m.station, "Morning Radio"); strcpy(m.titel, "Für Elise"); ui_modell(&u, &m, t); foto("s_station");
+    m.hinweis = "Radio not found in Music Assistant"; ui_modell(&u, &m, t); foto("s_fehler");
+    m.hinweis = NULL; m.station[0] = 0; ui_modell(&u, &m, t);
+    taste(E_DRUECKEN); for (i = 0; i < 9; i++) taste(E_RECHTS);
+    taste(E_DRUECKEN); for (i = 0; i < 4; i++) taste(E_RECHTS);
+    taste(E_DRUECKEN); taste(E_RECHTS); PRUEFE(a_letzte == A_ZEITZONE && a_wert == 1); foto("s_zone"); taste(E_ZURUECK); PRUEFE(u.m.zeitzone == 0);
+    for (i = 0; i < 3; i++) taste(E_RECHTS);
+    a_letzte = -1; taste(E_DRUECKEN); PRUEFE(a_letzte == -1); foto("s_reset"); taste(E_DRUECKEN); PRUEFE(a_letzte == A_ZURUECKSETZEN);
+    taste(E_HEIM);
     /* Klangbalken: Stille bleibt unten, hohe Toene liegen rechts, leise ist kleiner als laut */
     toene(440, 0, h); for (i = 0; i < BALKEN; i++) PRUEFE(!h[i]);
     toene(100, 20000, h); PRUEFE(hoechster(h) == 2 && h[2] > 80);

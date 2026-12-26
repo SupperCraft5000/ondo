@@ -21,7 +21,8 @@ The pictures show the real pages with sample data.
 - Uses the original Logitech crossover, so the speakers are driven as intended
 - Bass and treble, separate volume limits for speaker and headphones
 - Three player views: sound bars that move with the music, cover (from Music Assistant), or a volume ring
-- Display in English or German
+- Six preset keys for radio stations and playlists from Music Assistant
+- Display in English or German, clock with a choice of time zones
 - Web page in English and German with all settings, statistics of the last hour and an optional password
 - Ethernet and Wi-Fi
 - Signed updates through the browser. If a new version keeps crashing, the previous one comes back.
@@ -39,8 +40,7 @@ Details, updates and the way back: [user guide](docs/guide.md).
 
 ## Known limits
 
-- Not tested yet: headphones, long-term sync with other players in one group, and the installation from firmware 7.x or 8.x.
-- The clock always shows Central European Time.
+- Not tested yet: the preset keys on a real radio, headphones, long-term sync with other players in one group, and the installation from firmware 7.x or 8.x.
 - The radio's Wi-Fi is 2.4 GHz only and set to the US region, so channels 12 and 13 are probably missing.
 - No Opus. Set the Snapcast stream to FLAC or PCM.
 - A UE Smart Radio (firmware 10.x) has to be [converted](https://lyrion.org/getting-started/migrate-from-uesr/) first.

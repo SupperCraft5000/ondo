@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "../update.h"
+#include "../zonen.h"
 
 #define RUNDEN 15000
 
@@ -45,7 +46,7 @@ static size_t antwort(char *aus, size_t max, const char *status, const char *kop
         "HTTP/1.1 %s\r\nContent-Type: %s; charset=utf-8\r\nContent-Length: %u\r\nConnection: close\r\n"
         "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
         "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-        "connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n%s\r\n",
+        "connect-src 'self' https://api.github.com; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n%s\r\n",
         status, art, (unsigned)n, kopf);
     if (k < 0 || (size_t)k + n > max) return 0;
     memcpy(aus + k, d, n);
@@ -197,7 +198,7 @@ static int speicher_frei(void)
 static size_t stand(struct web *w, char *aus, size_t max, int64_t jetzt)
 {
     int i;
-    char b[8192];
+    char b[12288];
     struct text t = {b, 0, sizeof b};
     struct einstellungen e;
     struct modell m;
@@ -208,12 +209,19 @@ static size_t stand(struct web *w, char *aus, size_t max, int64_t jetzt)
     s = w->stat;
     pthread_mutex_unlock(&w->m);
     dazu(&t, "{\"passwort\":%d,\"laut\":%d,\"stumm\":%d,\"laut_max\":%d,\"kh_max\":%d,\"bass\":%d,\"hoehen\":%d,"
-         "\"helligkeit\":%d,\"standby\":%d,\"sprache\":%d,\"ansicht\":%d,\"update\":%d,\"kopfhoerer\":%d,\"verbunden\":%d,\"spielt\":%d,\"steuerbar\":%d,\"quelle\":%d,\"wartet\":%d",
+         "\"helligkeit\":%d,\"standby\":%d,\"sprache\":%d,\"ansicht\":%d,\"update\":%d,\"kopfhoerer\":%d,\"verbunden\":%d,\"spielt\":%d,\"steuerbar\":%d,\"quelle\":%d,\"wartet\":%d,\"version_pruefen\":%d,\"ma_zugang\":%d",
          *e.passwort != 0, m.laut, m.stumm, e.laut_max, e.kh_max, e.bass, e.hoehen, e.helligkeit, e.standby, e.sprache, e.ansicht, w->update != NULL,
-         m.kopfhoerer, m.verbunden, m.spielt, m.steuerbar, e.quelle, m.wartet);
+         m.kopfhoerer, m.verbunden, m.spielt, m.steuerbar, e.quelle, m.wartet, e.version_pruefen, *e.ma_schluessel != 0);     /* der Schluessel selbst geht nie hinaus */
     dazu_text(&t, "name", e.name);
     dazu_text(&t, "server", e.server);
     dazu_text(&t, "sendspin", e.sendspin);
+    dazu_text(&t, "zeitzone", e.zeitzone);
+    if (m.stunde >= 0) dazu(&t, ",\"uhr\":\"%02d:%02d\"", m.stunde, m.minute);
+    for (i = 0; i < TASTEN; i++) {
+        char n[16];
+        sprintf(n, "taste%d", i + 1); dazu_text(&t, n, e.taste[i]);
+        strcat(n, "_name"); dazu_text(&t, n, e.taste_name[i]);
+    }
     dazu_text(&t, "titel", m.titel);
     dazu_text(&t, "interpret", m.interpret);
     dazu_text(&t, "netz", m.netz);
@@ -237,6 +245,37 @@ static size_t stand(struct web *w, char *aus, size_t max, int64_t jetzt)
     }
     dazu(&t, "]}");
     if (t.n >= t.max) return FEHLER("500 Internal Server Error", "Response too long");
+    return json(aus, max, "200 OK", "", b);
+}
+
+/* Sender aus Music Assistant, wie sie der Auftrag "sender_laden" geholt hat */
+static size_t sender(struct web *w, char *aus, size_t max)
+{
+    static char b[WEB_ANTWORT - 1024];
+    struct text t = {b, 0, sizeof b};
+    int i;
+    pthread_mutex_lock(&w->station->m);
+    dazu(&t, "{\"laeuft\":%d", w->station->laeuft);
+    dazu_text(&t, "fehler", w->station->fehler ? w->station->fehler : "");
+    dazu(&t, ",\"liste\":[");
+    for (i = 0; i < w->station->anzahl && t.n + 2 * (URI_LAENGE + SENDER_NAME) + 64 < t.max; i++) {
+        dazu(&t, "%s{\"playlist\":%d", i ? "," : "", w->station->liste[i].playlist);
+        dazu_text(&t, "uri", w->station->liste[i].uri);
+        dazu_text(&t, "name", w->station->liste[i].name);
+        dazu(&t, "}");
+    }
+    pthread_mutex_unlock(&w->station->m);
+    dazu(&t, "]}");
+    return json(aus, max, "200 OK", "", b);
+}
+
+static size_t zeitzonen(char *aus, size_t max)
+{
+    char b[1024];
+    struct text t = {b, 0, sizeof b};
+    int i;
+    for (i = 0; i < ZONEN; i++) dazu(&t, "%s\"%s\"", i ? "," : "[", zonen[i].name);
+    dazu(&t, "]");
     return json(aus, max, "200 OK", "", b);
 }
 
@@ -312,6 +351,8 @@ size_t web_antworten(struct web *w, char *a, char *aus, size_t max, int64_t t)
             snprintf(b, sizeof b, "{\"text\":\"%s\"}", w->kopplung);
             return json(aus, max, "200 OK", "", b);
         }
+        if (!strcmp(b, "/api/zeitzonen")) return zeitzonen(aus, max);
+        if (!strcmp(b, "/api/sender")) return !frei ? FEHLER("401 Unauthorized", "Please sign in") : sender(w, aus, max);
         if (strcmp(b, "/api/stand")) return FEHLER("404 Not Found", "Not found");
         return frei ? stand(w, aus, max, t) : FEHLER("401 Unauthorized", "Please sign in");
     }

@@ -45,12 +45,17 @@ int main(void)
     strcpy(e.server, "192.168.1.1"); strcpy(e.name, "Küche = oben"); e.bass = -6; e.hoehen = 3; e.kh_max = 25; e.standby = 1; e.quelle = 1; e.laut = 33; e.sprache = 1; e.ansicht = 1;
     PRUEFE(!einst_setzen(&e, "sendspin", "192.168.1.2:8927") && !einst_setzen(&e, "sendspin", "") && !einst_setzen(&e, "sendspin", "ma.local"));
     PRUEFE(einst_setzen(&e, "sendspin", "a:b") && einst_setzen(&e, "sendspin", ":1") && einst_setzen(&e, "sendspin", "a:99999") && einst_setzen(&e, "sendspin", "a/b"));
+    PRUEFE(!strcmp(e.zeitzone, "Berlin") && e.version_pruefen == 1);
+    PRUEFE(!einst_setzen(&e, "zeitzone", "St. John's") && einst_setzen(&e, "zeitzone", "Mond") && !einst_setzen(&e, "version_pruefen", "0"));
+    PRUEFE(!einst_setzen(&e, "taste6", "library://radio/5") && !einst_setzen(&e, "taste6_name", "Küche = 1") && einst_setzen(&e, "taste7", "") && einst_setzen(&e, "taste1", "radio"));
+    memset(e.ma_schluessel, 'k', SCHLUESSEL_LAENGE - 1);        /* laengste Zeile */
     PRUEFE(!einst_sichern(&e, PFAD) && !einst_laden(&f, PFAD) && einst_gleich(&e, &f) && f.quelle == 1 && f.laut == 33 && f.sprache == 1 && f.ansicht == 1);
     e.bass = 2; PRUEFE(!einst_gleich(&e, &f) && !einst_sichern(&e, PFAD) && !einst_laden(&f, PFAD) && f.bass == 2);
     d = fopen(PFAD, "w"); fputs("laut_max=900\nbass=x\nkh_max=30\nname=a\"b\nunsinn\n=\nhelligkeit=", d); fclose(d);
     einst_laden(&f, PFAD);
     PRUEFE(f.laut_max == 40 && f.bass == 0 && f.kh_max == 30 && f.helligkeit == 7 && f.sprache == 0 && f.ansicht == 2 && !strcmp(f.name, "Ondo"));
     remove(PFAD);
+    einst_vorgaben(&f); PRUEFE(!*f.ma_schluessel && !*f.taste[5] && f.laut_max == 40 && !strcmp(f.zeitzone, "Berlin"));
 
     printf("Bass +6: 50 Hz %.1f, 1 kHz %.1f, 10 kHz %.1f dB\n", db(50, 6, 0), db(1000, 6, 0), db(10000, 6, 0));
     printf("Hoehen -6: 50 Hz %.1f, 1 kHz %.1f, 10 kHz %.1f dB\n", db(50, 0, -6), db(1000, 0, -6), db(10000, 0, -6));

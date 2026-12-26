@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+static struct station st = {.m = PTHREAD_MUTEX_INITIALIZER, .fehler = "Access key is missing"};
 static struct web w = {.m = PTHREAD_MUTEX_INITIALIZER};
 static char aus[WEB_ANTWORT + 1], letzte[512], keks[64];
 static int fehler, aufrufe;
@@ -190,7 +191,16 @@ int main(int argc, char **argv)     /* Argument: Zahl der Zufallsanfragen */
     pbkdf2("password", (const uint8_t *)"salt", 4, 4096, h);
     PRUEFE(!memcmp(h, soll, sizeof soll));      /* bekannter Pruefwert */
     einst_laden(&w.e, "gibt/es/nicht");
-    w.tun = tun;
+    w.tun = tun; w.station = &st;
+    PRUEFE(post("/api/setzen", "ma_schluessel=abc.GEHEIM-1") == 200 && !strcmp(w.e.ma_schluessel, "abc.GEHEIM-1") && post("/api/setzen", "ma_schluessel=a%22b") == 400);
+    PRUEFE(stand() == 200 && !strstr(aus, "GEHEIM") && strstr(aus, "\"ma_zugang\":1"));     /* der Schluessel geht nie hinaus */
+    PRUEFE(post("/api/setzen", "zeitzone=New+York") == 200 && post("/api/setzen", "zeitzone=Mond") == 400 && !strcmp(w.e.zeitzone, "New York"));
+    PRUEFE(frage("GET /api/zeitzonen HTTP/1.1\r\nHost: radio\r\n\r\n") == 200 && strstr(aus, "[\"Honolulu\",") && strstr(aus, ",\"Auckland\"]"));
+    PRUEFE(frage("GET /api/sender HTTP/1.1\r\nHost: radio\r\n\r\n") == 200 && strstr(aus, "{\"laeuft\":0,\"fehler\":\"Access key is missing\",\"liste\":[]}"));
+    st.anzahl = SENDER_MAX;
+    for (i = 0; i < SENDER_MAX; i++) { memset(st.liste[i].uri, 'x', URI_LAENGE - 1); memset(st.liste[i].name, '"', SENDER_NAME - 1); }
+    PRUEFE(frage("GET /api/sender HTTP/1.1\r\nHost: radio\r\n\r\n") == 200 && strstr(aus, "\"}]}"));       /* gekuerzt, aber gueltig */
+    for (i = 0; i < TASTEN; i++) { memset(w.e.taste[i], 'x', URI_LAENGE - 1); memset(w.e.taste_name[i], '\'', SENDER_NAME - 1); }
     strcpy(w.modell.titel, "A \"b\" \\ <script>\n");
     PRUEFE(frage("GET / HTTP/1.1\r\nHost: radio\r\n\r\n") == 200 && strstr(aus, "Content-Encoding: gzip") && !memcmp(strstr(aus, "\r\n\r\n") + 4, "\x1f\x8b", 2));
     PRUEFE(stand() == 200 && strstr(aus, "\"titel\":\"A \\\"b\\\" \\\\ <script> \""));
@@ -223,6 +233,7 @@ int main(int argc, char **argv)     /* Argument: Zahl der Zufallsanfragen */
     keks[0] = 0; aufrufe = 0;
     PRUEFE(stand() == 401 && !strstr(aus, "bass") && post("/api/setzen", "bass=1") == 401 && post("/api/passwort", "neu=") == 401 && !aufrufe);
     strcpy(w.kopplung, "SP:0GEHEIM");
+    PRUEFE(frage("GET /api/sender HTTP/1.1\r\nHost: 192.168.1.47\r\n\r\n") == 401);
     PRUEFE(frage("GET /api/kopplung HTTP/1.1\r\nHost: 192.168.1.47\r\n\r\n") == 401 && !strstr(aus, "GEHEIM"));
     strcpy(keks, "sitzung="); PRUEFE(stand() == 401);
     strcpy(keks, "sitzung=00000000000000000000000000000000"); PRUEFE(stand() == 401);

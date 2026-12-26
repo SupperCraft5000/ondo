@@ -2,11 +2,13 @@
 #include "client.h"
 #include "einstellungen.h"
 #include "sendspin/sendspin.h"
+#include "station.h"
 #include "steuerung.h"
 #include "uhr.h"
 #include "ui/geraet.h"
 #include "firmware.h"
 #include "mdns.h"
+#include "zonen.h"
 #include "../build/update_daten.h"
 #include <signal.h>
 #include <stdio.h>
@@ -18,6 +20,7 @@ static struct player player;
 static struct steuerung steuerung = {.m = PTHREAD_MUTEX_INITIALIZER};
 static struct web web = {.m = PTHREAD_MUTEX_INITIALIZER};
 static struct wlan wlan = {.m = PTHREAD_MUTEX_INITIALIZER, .stand = "Off"};
+static struct station station = {.m = PTHREAD_MUTEX_INITIALIZER, .c = PTHREAD_COND_INITIALIZER};
 static struct schluessel schluessel;
 static struct uhr uhr = {.server = "pool.ntp.org"};
 
@@ -118,12 +121,15 @@ int main(int argc, char **argv)
     if (sendspin) player_einstellen(&player, 0, 0, e.laut, 0);
     if (pthread_create(&ton, NULL, ausgabe_thread, &player)) return 1;
     if (anzeige) {
-        setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 0);
+        zone_setzen(e.zeitzone);
         steuerung.id = o.id;
         o.st = &steuerung;
         steuerung.ende = uhr.ende = &player.beendet;
-        geraet = (struct geraet){&player, &steuerung, &uhr, !sendspin ? *e.server ? e.server : "Snapserver" : *e.sendspin ? e.sendspin : "Music Assistant", &web, VERSION, &wlan, 0, &e, pfad, gelesen && einst_gleich(&e, &datei)};
-        wlan.ende = &player.beendet;
+        geraet = (struct geraet){&player, &steuerung, &uhr, !sendspin ? *e.server ? e.server : "Snapserver" : *e.sendspin ? e.sendspin : "Music Assistant", &web, VERSION, &wlan, &station, 0, &e, pfad, gelesen && einst_gleich(&e, &datei)};
+        wlan.ende = station.ende = &player.beendet;
+        web.station = &station;
+        b64_schreiben(schluessel.oeffentlich, 32, station.kennung);
+        mac_lesen(station.mac, sizeof station.mac);
         {
             char m[32];
             if (!mac_lesen(m, sizeof m)) dhcp_name(m, wlan.dhcp_name);
@@ -137,7 +143,7 @@ int main(int argc, char **argv)
         web.ende = &player.beendet;
         /* Bei Sendspin kommen Titel und Befehle ueber dieselbe Verbindung wie der Ton */
         if (pthread_create(&t, NULL, uhr_thread, &uhr) ||
-            pthread_create(&t, NULL, wlan_thread, &wlan) || pthread_create(&t, NULL, web_thread, &web) || pthread_create(&t, NULL, geraet_thread, &geraet)) return 1;
+            pthread_create(&t, NULL, station_thread, &station) || pthread_create(&t, NULL, wlan_thread, &wlan) || pthread_create(&t, NULL, web_thread, &web) || pthread_create(&t, NULL, geraet_thread, &geraet)) return 1;
     }
     if (sendspin) {
         struct sendspin_optionen so = {e.sendspin, e.name, mac, SCHLUESSEL_PFAD, &schluessel};

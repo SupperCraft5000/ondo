@@ -11,7 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Seg
 h1{font-size:32px;line-height:1.1;margin:0 0 20px;letter-spacing:-.02em}h2{font-size:19px;margin:0 0 4px}p{margin:0}
 .dim{color:var(--dim);font-size:14px}
 button,select,input{font:inherit;color:inherit}
-button,.file{min-height:44px;padding:9px 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+a.file{text-decoration:none;color:#fff}.steps{margin:0;padding-left:20px}button,.file{min-height:44px;padding:9px 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .go{background:var(--btn);border-color:var(--btn);color:#fff}
 .bad{color:var(--bad)}
 :focus-visible,.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
@@ -21,7 +21,7 @@ nav button{border:0;background:none;color:var(--dim)}
 nav button[aria-current=page]{color:var(--acc)}
 nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav .name{display:none}
-nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);z-index:2;padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);z-index:2;padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex-direction:column;gap:2px;font-size:13px;padding:8px 2px;border-radius:0;min-height:60px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
 header b{overflow-wrap:anywhere}header div{display:flex;gap:8px}header button{padding:6px 12px;font-size:14px}
@@ -77,14 +77,15 @@ form.card{padding:0;background:none}
 const $=q=>document.querySelector(q),root=$('#root');
 const store=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){return null}};
 let lang=store('lang')||(navigator.language.startsWith('de')?'de':'en'),view='start';
-let s=null,up=null,pairText='',locked=false,offline=false,pollT=0,version='',netsOld='';
+let s=null,up=null,pairText='',zones=[],snd=null,latest='',locked=false,offline=false,pollT=0,version='',netsOld='';
 const quiet={},waiting={};
 const L=(d,e)=>lang==='de'?d:e;
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const say=m=>{$('#toast').textContent=m;clearTimeout(say.t);say.t=setTimeout(()=>$('#toast').textContent='',4000)};
 /* Das Radio antwortet englisch */
 const DE={'Please sign in':'Bitte anmelden','Ondo has to be installed on the radio first':'Das geht erst, wenn Ondo fest installiert ist','The radio is restarting':'Das Radio startet gerade neu','The file is too large':'Die Datei ist zu groß','Wait a moment, then try again':'Kurz warten, dann noch einmal versuchen','Wrong password':'Das Passwort stimmt nicht','The password must have 6 to 100 characters':'Das Passwort braucht 6 bis 100 Zeichen','Not saved':'Nicht gespeichert','Value not allowed':'Wert nicht erlaubt','The file is incomplete':'Die Datei ist unvollständig','The file is damaged':'Die Datei ist beschädigt','This is not an update file':'Das ist keine Update-Datei','Not enough memory, please restart the radio':'Zu wenig Speicher, bitte das Radio neu starten','The firmware did not arrive intact, the current system stays':'Die Firmware kam nicht fehlerfrei an, das bisherige System bleibt','This firmware is not for this radio':'Diese Firmware ist nicht für dieses Radio','There is no room in the flash for the new firmware':'Im Flash ist kein Platz für die neue Firmware','The flash could not be written':'Der Flash ließ sich nicht beschreiben','No space left on the radio':'Kein Platz auf dem Radio','Switching failed, the current system stays':'Umschalten fehlgeschlagen, das bisherige System bleibt','The file is damaged or not signed for this radio':'Die Datei ist beschädigt oder nicht für dieses Radio signiert','The version on the radio does not know this kind of update yet':'Diese Art von Update kennt die Fassung auf dem Radio noch nicht','The update file is malformed':'Die Update-Datei ist fehlerhaft gebaut',
- Off:'Aus',Ready:'Bereit','Check password':'Passwort prüfen',Connecting:'Verbindet','Not found':'Nicht gefunden','New one failed':'Neues WLAN ging nicht, altes behalten',Connected:'Verbunden','Getting address':'Holt Adresse',Cable:'Kabel','Wi-Fi':'WLAN'};
+ Off:'Aus',Ready:'Bereit','Check password':'Passwort prüfen',Connecting:'Verbindet','Not found':'Nicht gefunden','New one failed':'Neues WLAN ging nicht, altes behalten',Connected:'Verbunden','Getting address':'Holt Adresse',Cable:'Kabel','Wi-Fi':'WLAN',
+ 'Access key is missing':'Der Zugangsschlüssel fehlt','Access key is not valid':'Music Assistant nimmt den Zugangsschlüssel nicht an','Music Assistant not reachable':'Music Assistant ist nicht erreichbar','Music Assistant refused':'Music Assistant hat abgelehnt'};
 const T=t=>lang==='de'?DE[t]||t:t;
 class Locked extends Error{}
 class Refused extends Error{}
@@ -96,8 +97,8 @@ const post=(url,d)=>req(url,{method:'POST',body:new URLSearchParams(d).toString(
 const set=d=>post('setzen',d);
 const failed=e=>{if(!(e instanceof Locked))say(e instanceof Refused?e.message:L('Radio nicht erreichbar','Radio not reachable'))};
 const LOGO='<svg viewBox="4 4 56 56" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="4"/><path d="M17 32c5-12 10-12 15 0s10 12 15 0" fill="none" stroke="var(--acc)" stroke-width="4.5" stroke-linecap="round"/></svg>';
-const I={start:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',sound:'M5 4v6M5 14v6M12 4v2M12 10v10M19 4v9M19 17v3M3 12h4M10 8h4M17 15h4',display:'M3 5h18v12H3zM8 21h8M12 17v4',net:'M2 9a15 15 0 0120 0M5.5 12.5a10 10 0 0113 0M9 16a5 5 0 016 0M12 20h.01',system:'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'};
-const names=()=>({start:L('Start','Home'),sound:L('Klang','Sound'),display:'Display',net:L('Netzwerk','Network'),system:'System'});
+const I={start:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',sound:'M5 4v6M5 14v6M12 4v2M12 10v10M19 4v9M19 17v3M3 12h4M10 8h4M17 15h4',display:'M3 5h18v12H3zM8 21h8M12 17v4',keys:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',net:'M2 9a15 15 0 0120 0M5.5 12.5a10 10 0 0113 0M9 16a5 5 0 016 0M12 20h.01',system:'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'};
+const names=()=>({start:L('Start','Home'),sound:L('Klang','Sound'),display:'Display',keys:L('Tasten','Keys'),net:L('Netzwerk','Network'),system:'System'});
 const card=(h,p,b,c='')=>`<section class="card ${c}"><div><h2>${h}</h2>${p?`<p class="dim">${p}</p>`:''}</div>${b}</section>`;
 const txt=(id,l,v,type='text',ac='off',max=63)=>`<label class="f" for="${id}"><span>${l}</span><input type="${type}" id="${id}" value="${esc(v)}" maxlength="${max}" autocomplete="${ac}" autocapitalize="off" spellcheck="false"></label>`;
 const UNIT={laut:' %',laut_max:' %',kh_max:' %',bass:' dB',hoehen:' dB',helligkeit:''};
@@ -107,6 +108,13 @@ const sel=(id,l,o,v)=>`<label class="f" for="${id}"><span>${l}</span><select id=
 const dl=r=>`<dl>${r.map(([a,b,id])=>`<div><dt>${a}</dt><dd ${id?`id="l-${id}"`:''}>${esc(b)}</dd></div>`).join('')}</dl>`;
 const btn=(a,t,c='')=>`<button type="button" class="${c}" data-a="${a}">${t}</button>`;
 const dur=n=>{const d=Math.floor(n/86400),h=Math.floor(n%86400/3600),m=Math.floor(n%3600/60);return(d?d+L(' T. ',' d '):'')+(d||h?h+L(' Std. ',' h '):'')+m+L(' Min.',' min')};
+/* Der Browser fragt GitHub, nicht das Radio: das hat kein HTTPS. Höchstens einmal in sechs Stunden. */
+const REPO='SupperCraft5000/ondo',num=v=>v.split('.').reduce((a,b)=>a*1000+(+b||0),0);
+const newer=()=>!!s&&!!s.version_pruefen&&/^\d+\.\d+\.\d+$/.test(latest)&&num(latest)>num(s.version);
+const newsLink=()=>`<a class="file go" href="https://github.com/${REPO}/releases/latest" target="_blank" rel="noreferrer">${L('Ondo '+latest+' ansehen','View Ondo '+latest)}</a>`;
+async function news(){if(!s||!s.version_pruefen)return;let c={};try{c=JSON.parse(store('news')||'{}')}catch(e){}
+ if(!(Date.now()-c.t<216e5))try{const r=await fetch(`https://api.github.com/repos/${REPO}/releases/latest`,{signal:AbortSignal.timeout?AbortSignal.timeout(6000):undefined,referrerPolicy:'no-referrer'});if(!r.ok)return;c={t:Date.now(),v:String((await r.json()).tag_name||'').replace(/^v/,'')};store('news',JSON.stringify(c))}catch(e){return}
+ latest=c.v||'';if(newer()&&(view==='start'||view==='system')&&!dirty&&!up)render()}
 const wifi=()=>s.netz==='Wi-Fi';
 /* ---- Ansichten ---- */
 const V={
@@ -115,23 +123,28 @@ start:()=>`<section class="hero"><h1 id="l-state"></h1><p id="l-sub"></p><svg cl
 <div class="grid">${card(L('Wiedergabe','Playback'),'',`<div class="now"><b id="l-title"></b><span class="dim" id="l-artist"></span></div><div class="play" id="play" hidden>${[['previous',L('Vorheriger Titel','Previous track'),'M5 5h2.5v14H5zM19 5v14L8.5 12z'],['playPause','','',1],['next',L('Nächster Titel','Next track'),'M16.5 5H19v14h-2.5zM5 5v14l10.5-7z']].map(([k,t,d,g])=>`<button data-c="${k}" class="${g?'go':''}" aria-label="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join('')}</div>`)}
 ${card(L('Lautstärke','Volume'),'',rng('laut',L('Lautsprecher','Speaker'),0,100)+`<div class="row"><button data-a="mute" id="mute" aria-pressed="false">${L('Stumm','Mute')}</button></div>`)}
 ${card(L('Zugriff','Access'),s.passwort?L('Mit Passwort geschützt','Password protected'):L('Offen für alle im Heimnetz','Open to everyone on your network'),`<div class="row"><button data-v="system">${s.passwort?L('Passwort ändern','Change password'):L('Passwort einrichten','Set a password')}</button></div>`)}
-${card('Ondo '+esc(s.version),'Firmware '+esc(s.firmware),`<div class="row"><button data-v="system">${L('Update hochladen','Upload update')}</button></div>`)}</div>`,
+${card('Ondo '+esc(s.version),newer()?L('Eine neue Version ist da.','A new version is available.'):'Firmware '+esc(s.firmware),`<div class="row">${newer()?newsLink():''}<button data-v="system">${L('Update hochladen','Upload update')}</button></div>`)}</div>`,
 sound:()=>`<h1>${L('Klang','Sound')}</h1><div class="grid">${card(L('Bass & Höhen','Bass & treble'),L('Änderungen sind sofort hörbar.','Changes are audible right away.'),rng('bass','Bass',-6,6)+rng('hoehen',L('Höhen','Treble'),-6,6)+`<div class="row">${btn('flat',L('Auf 0 dB setzen','Set to 0 dB'))}</div>`)}
 ${card(L('Obergrenzen','Volume limits'),L('Lauter wird das Radio nie, egal was der Server vorgibt.','The radio never gets louder than this, whatever the server asks for.'),rng('laut_max',L('Lautsprecher','Speaker'),10,100,5)+rng('kh_max',L('Kopfhörer','Headphones'),10,100,5))}</div>`,
 display:()=>`<h1>Display</h1><div class="grid">${card(L('Helligkeit','Brightness'),'',rng('helligkeit',L('Bei Bedienung und Wiedergabe','While in use'),1,10))}
 ${card('Standby',L('Nach einer Minute ohne Musik und Bedienung.','After one minute without music or input.'),sel('standby',L('Anzeige','Show'),[['0',L('Uhr','Clock')],['1',L('Nichts, Display aus','Nothing, display off')]],String(s.standby)))}
 ${card(L('Sprache','Language'),L('Gilt für das Display am Radio. Die Sprache dieser Seite stellst du oben rechts um.','For the display of the radio. The language of this page is set at the top right.'),sel('sprache',L('Anzeige am Radio','Display language'),[['0','English'],['1','Deutsch']],String(s.sprache)))}
+${card(L('Zeitzone','Time zone'),L('Für die Uhr. Die Sommerzeit stellt sich selbst um.','For the clock. Daylight saving time changes by itself.'),sel('zeitzone',L('Ort mit gleicher Uhrzeit','Place with the same time'),(zones.length?zones:[s.zeitzone]).map(z=>[z,z]),s.zeitzone)+dl([[L('Uhr am Radio','Clock on the radio'),s.uhr||'–','clock']]))}
 ${card(L('Player-Ansicht','Player view'),L('Was das Radio während der Wiedergabe zeigt. Cover kommen nur von Music Assistant über Sendspin.','What the radio shows during playback. Covers only come from Music Assistant through Sendspin.'),sel('ansicht',L('Ansicht','View'),[['0','Cover'],['1',L('Ring mit Lautstärke','Ring with volume')],['2',L('Klangbalken','Sound bars')]],String(s.ansicht)))}</div>`,
+keys:()=>{const l=snd?snd.liste:[],grp=(p,t,v)=>{const x=l.filter(e=>e.playlist===p);return x.length?`<optgroup label="${t}">${x.map(e=>`<option value="${esc(e.uri)}" ${e.uri===v?'selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`:''};
+ return`<h1>${L('Stationstasten','Preset keys')}</h1><div class="grid">
+${card(L('Belegung','Assignment'),L('Radiosender und Playlists aus der Bibliothek von Music Assistant.','Radio stations and playlists from the library of Music Assistant.'),`<div class="row"><p class="${snd&&snd.fehler?'bad':'dim'}" role="status">${!s.ma_zugang?L('Zuerst den Zugangsschlüssel speichern.','Save the access key first.'):!snd||snd.laeuft?L('Liste wird geladen …','Loading the list …'):snd.fehler?esc(T(snd.fehler)):l.length?L(l.length+' Einträge zur Auswahl',l.length+' entries to choose from'):L('Die Bibliothek ist leer. Füge dort zuerst Sender hinzu.','The library is empty. Add stations there first.')}</p></div>`+[1,2,3,4,5,6].map(i=>{const v=s['taste'+i];return`<label class="f" for="taste${i}"><span>${L('Taste','Key')} ${i}</span><select id="taste${i}" data-k="${i}"><option value="">${L('Nicht belegt','Not assigned')}</option>${v&&!l.some(e=>e.uri===v)?`<option value="${esc(v)}" selected>${esc(s[`taste${i}_name`]||v)}</option>`:''}${grp(0,L('Radiosender','Radio stations'),v)}${grp(1,'Playlists',v)}</select></label>`}).join('')+(s.ma_zugang?`<div class="row">${btn('stations',L('Liste neu laden','Reload list'))}</div>`:''))}
+${card(L('Zugang zu Music Assistant','Access to Music Assistant'),s.ma_zugang?L('Schlüssel ist gespeichert.','The key is saved.'):L('Damit die Tasten Sender starten können.','So that the keys can start stations.'),`<ol class="steps"><li>${L('Music Assistant öffnen, dort das eigene Profil.','Open Music Assistant, then your own profile.')}</li><li>${L('Unter „Langlebige Zugangstokens“ eines erstellen und kopieren.','Create a token under “Long-lived access tokens” and copy it.')}</li><li>${L('Hier einfügen und speichern.','Paste it here and save.')}</li></ol><form id="maf" class="card">${txt('mak',L('Zugangsschlüssel','Access key'),'','password','off',1023)}<div class="row"><button class="go">${L('Speichern','Save')}</button>${s.ma_zugang?btn('maoff',L('Entfernen','Remove')):''}</div></form><p class="dim">${L('Der Schlüssel erlaubt, Music Assistant zu bedienen. Er liegt auf dem Radio und geht unverschlüsselt durch dein Heimnetz. Am besten dafür einen eigenen Benutzer ohne Adminrechte anlegen.','The key allows control of Music Assistant. It is stored on the radio and travels unencrypted through your home network. Best create a separate user without admin rights for it.')}</p>`)}</div>`},
 net:()=>{const nets=s.netze;netsOld=netKey();
  return`<h1>${L('Netzwerk','Network')}</h1><div class="grid">
 ${card(L('Radio und Server','Radio and server'),L('Die Wiedergabe setzt beim Speichern kurz aus.','Playback stops for a moment when you save.'),`<form id="conf" class="card">${txt('name',L('Name des Radios','Name of the radio'),s.name)}${sel('quelle',L('Wiedergabe über','Play via'),[['0','Snapcast'],['1','Sendspin (Music Assistant)']],String(s.quelle))}<div id="f-server">${txt('server',L('Snapserver (leer: automatisch suchen)','Snapserver (empty: find automatically)'),s.server)}</div><div id="f-sendspin">${txt('sendspin',L('Music Assistant (leer: automatisch suchen)','Music Assistant (empty: find automatically)'),s.sendspin)}</div><div class="row"><button class="go">${L('Speichern','Save')}</button></div></form>`)}
 ${card(L('WLAN','Wi-Fi'),L('Nur 2,4 GHz. Mit gestecktem Kabel nutzt das Radio immer das Kabel.','2.4 GHz only. With a cable plugged in, the radio always uses the cable.'),dl([[L('Gespeichert','Saved'),s.wlan_ssid||L('keins','none')],[L('Zustand','State'),T(s.wlan_stand),'wstate'],[L('Signal','Signal'),'–','rssi2']])+`<form id="wifi" class="card">${sel('ssid',L('Netz','Network'),[...(nets.length?[]:[['',s.wlan_sucht?L('Suche läuft','Searching'):L('Noch nicht gesucht','Not searched yet'),1]]),...nets.map(n=>['n'+n.ssid,`${n.ssid} (${[L('sehr schwach','very weak'),L('schwach','weak'),L('mittel','fair'),L('gut','good'),L('sehr gut','very good')][n.staerke]}${n.art===0?L(', offen',', open'):n.art===2?L(', geht nicht',', unsupported'):''})`,n.art===2]),['*',L('Anderes Netz','Other network')]],nets.length?undefined:'')}<div id="f-ssid" hidden>${txt('ssid_text',L('Name des Netzes','Network name'),'','text','off',32)}</div><div id="f-key">${txt('key',L('WLAN-Passwort','Wi-Fi password'),'','password')}</div><div class="row"><button class="go">${L('Speichern','Save')}</button>${btn('scan',s.wlan_sucht?L('Suche läuft','Searching'):L('Netze suchen','Search networks'))}${s.wlan_ssid?btn('forget',L('Vergessen','Forget')):''}</div></form><p class="dim">${L('Das Passwort geht unverschlüsselt durch dein Heimnetz.','The password travels unencrypted through your home network.')}</p>`)}
 ${s.quelle?card(L('Kopplung mit Music Assistant','Pairing with Music Assistant'),L('Freiwillig: Danach kann sich kein anderes Gerät als dein Server ausgeben. Diesen Text dort beim Radio einfügen. Wer ihn kennt, kann das Radio koppeln.','Optional: afterwards no other device can pose as your server. Paste this text there at the radio. Anyone who knows it can pair the radio.'),pairText?`<textarea rows="4" readonly aria-label="${L('Kopplungstext','Pairing text')}">${esc(pairText)}</textarea>`:`<div class="row">${btn('pair',L('Kopplungstext anzeigen','Show pairing text'))}</div>`):''}</div>`},
 system:()=>`<h1>System</h1><div class="grid">
-${s.update?card('Update',L('Einstellungen bleiben erhalten. Startet die neue Fassung nicht richtig, kommt die bisherige zurück.','Settings are kept. If the new version does not start properly, the current one comes back.'),`<div id="ota">${ota()}</div>`):''}
+${s.update?card('Update',L('Einstellungen bleiben erhalten. Startet die neue Fassung nicht richtig, kommt die bisherige zurück.','Settings are kept. If the new version does not start properly, the current one comes back.'),`${newer()?`<p>${L('Ondo '+esc(latest)+' ist da. Lade dort die Datei ondo-'+esc(latest)+'.update herunter.','Ondo '+esc(latest)+' is available. Download the file ondo-'+esc(latest)+'.update there.')}</p><div class="row">${newsLink()}</div>`:''}<div id="ota">${ota()}</div><label class="sw" for="version_pruefen"><span>${L('Nach neuen Versionen sehen','Look for new versions')}</span><input type="checkbox" id="version_pruefen" ${s.version_pruefen?'checked':''}></label><p class="dim">${L('Dein Browser fragt dafür beim Öffnen dieser Seite bei GitHub nach. Das Radio selbst nicht.','For this, your browser asks GitHub when you open this page. The radio itself does not.')}</p>`):''}
 ${card(L('Passwort','Password'),s.passwort?L('Aktiv. Schützt Einstellungen und Updates.','On. Protects settings and updates.'):L('Aus. Jeder im Heimnetz kann das Radio einstellen.','Off. Anyone on your network can change this radio.'),`<form id="pwf" class="card">${txt('p1',L('Neues Passwort (mindestens 6 Zeichen)','New password (at least 6 characters)'),'','password','new-password',100)}${txt('p2',L('Neues Passwort wiederholen','Repeat new password'),'','password','new-password',100)}<p class="bad" id="perr" role="alert"></p><div class="row"><button class="go">${s.passwort?L('Passwort ändern','Change password'):L('Passwort einschalten','Turn on password')}</button>${s.passwort?btn('pwoff',L('Ausschalten','Turn off')):''}</div></form><p class="dim">${L('Die Verbindung ist nicht verschlüsselt: nimm ein eigenes Passwort. Vergessen? Am Radio unter '+(s.sprache?'Menü, Netzwerk':'Menu, Network')+' löschen.','The connection is not encrypted, so use a separate password. Forgot it? Clear it on the radio under '+(s.sprache?'Menü, Netzwerk':'Menu, Network')+'.')}</p>`)}
 ${card(L('Geräteinfo','Device info'),'',dl([['Ondo',s.version],['Firmware',s.firmware],[L('Adresse','Address'),s.adresse],[L('Ondo läuft seit','Ondo running for'),'–','up'],[L('Freier Speicher','Free memory'),'–','mem'],[L('Ton','Audio'),'–','rate']]))}
-${card(L('Wartung','Maintenance'),'',`<div class="row">${btn('restart',L('Radio neu starten','Restart radio'))}</div>`)}</div>`};
+${card(L('Wartung','Maintenance'),'',`<div class="row">${btn('restart',L('Radio neu starten','Restart radio'))}${btn('reset',L('Zurücksetzen','Reset settings'))}</div><p class="dim">${L('Zurücksetzen löscht alle Einstellungen von Ondo, auch Passwort und Stationstasten. WLAN und Ondo selbst bleiben.','Reset deletes all settings of Ondo, including password and preset keys. The Wi-Fi and Ondo itself stay.')}</p>`)}</div>`};
 /* ---- Update ---- */
 const ota=()=>{const row=b=>`<div class="row gap">${b}</div>`;
  if(!up)return`<p class="dim">${L('Wähle die Datei mit der Endung .update.','Choose the file ending in .update.')}</p>`+row(`<label class="file go"><input type="file" id="fw" accept=".update">${L('Datei wählen','Choose file')}</label>`);
@@ -174,11 +187,11 @@ const drawLive=()=>{const t=(id,v)=>{const e=$('#l-'+id);if(e)e.textContent=v};
  t('drops',s.aussetzer);t('buf',s.spielt?s.puffer+' ms':'–');amp('buf',s.spielt&&s.puffer_max>0&&s.puffer/s.puffer_max*100,70,30);
  t('rssi',wifi()?s.rssi?s.rssi+' dBm':L('WLAN','Wi-Fi'):s.netz?L('Kabel','Cable'):'–');amp('rssi',wifi()&&!!s.rssi&&s.rssi,-67,-75);
  t('sync',s.spielt?(Math.abs(s.abweichung)/1000).toLocaleString(lang,{minimumFractionDigits:2,maximumFractionDigits:2})+' ms':'–');
- t('rssi2',s.rssi?s.rssi+' dBm':'–');t('wstate',T(s.wlan_stand));t('up',dur(s.laeuft_s));t('mem',(s.speicher/1024).toLocaleString(lang,{maximumFractionDigits:1})+' MB');t('rate',s.rate?(s.rate/1000).toLocaleString(lang)+' kHz, 16 bit':'–');
+ t('rssi2',s.rssi?s.rssi+' dBm':'–');t('wstate',T(s.wlan_stand));t('clock',s.uhr||'–');t('up',dur(s.laeuft_s));t('mem',(s.speicher/1024).toLocaleString(lang,{maximumFractionDigits:1})+' MB');t('rate',s.rate?(s.rate/1000).toLocaleString(lang)+' kHz, 16 bit':'–');
  const pl=$('#play');if(pl){pl.hidden=!s.steuerbar;const b=pl.querySelector('.go');b.setAttribute('aria-label',s.spielt?'Pause':L('Wiedergabe','Play'));b.querySelector('path').setAttribute('d',s.spielt?'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z':'M7 4v16l13-8z')}
  const v=$('#laut');if(v){v.max=s.kopfhoerer?s.kh_max:s.laut_max;$('#laut-l').textContent=s.kopfhoerer?L('Kopfhörer','Headphones'):L('Lautsprecher','Speaker');$('#mute').setAttribute('aria-pressed',!!s.stumm)}
  for(const i of document.querySelectorAll('[data-r]'))if(!quiet[i.id]||Date.now()>quiet[i.id]){i.value=s[i.id];$(`#${i.id}-o`).textContent=show(i.id,s[i.id])}
- for(const k of['standby','sprache','ansicht']){const i=$('#'+k);if(i&&document.activeElement!==i)i.value=s[k]}
+ for(const k of['standby','sprache','ansicht','zeitzone']){const i=$('#'+k);if(i&&document.activeElement!==i)i.value=s[k]}
  /* Neue Netze einblenden, aber nicht während etwas eingegeben wird */
  if(view==='net'&&netKey()!==netsOld&&!$('#key').value&&!dirty&&!['INPUT','SELECT'].includes(document.activeElement.tagName)){render();return}
  drawSig()};
@@ -194,10 +207,16 @@ function render(){
 async function load(){clearTimeout(pollT);
  try{const first=!s,j=await req('stand');s=j;offline=false;locked=false;
   if(version&&version!==s.version){location.reload();return}      /* neue Fassung, neue Seite */
-  version=s.version;first?render():drawLive()}
+  version=s.version;if(first){render();opened();news();if(!zones.length)req('zeitzonen').then(z=>{zones=z;if(view==='display')render()}).catch(()=>{})}else drawLive()}
  catch(e){if(!(e instanceof Locked)&&!offline){offline=true;s?drawLive():render()}}
  clearTimeout(pollT);if(!document.hidden&&!locked)pollT=setTimeout(load,2000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!locked)load()});
+/* Das Radio holt die Senderliste im Hintergrund */
+async function stations(){snd={laeuft:1,fehler:'',liste:snd?snd.liste:[]};if(view==='keys'&&!dirty)render();
+ try{await set({sender_laden:1});for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,700));const j=await req('sender');if(j.laeuft)continue;snd=j;break}if(snd.laeuft)snd={fehler:'Music Assistant not reachable',liste:[]}}
+ catch(e){snd=null;failed(e);return}
+ if(view==='keys'&&!dirty)render()}
+const opened=()=>{if(view==='keys'&&s&&s.ma_zugang&&!snd)stations()};
 const confirmBox=(q,yes)=>new Promise(r=>{const d=$('#dlg');d.innerHTML=`<p>${q}</p><div class="row gap"><button data-n>${L('Abbrechen','Cancel')}</button><button class="go" data-y>${yes}</button></div>`;let ok=false;d.onclick=e=>{if(e.target.closest('button')){ok='y'in e.target.closest('button').dataset;d.close()}};d.onclose=()=>r(ok);d.showModal()});
 const acts={
  lang(){lang=lang==='de'?'en':'de';store('lang',lang);render()},
@@ -208,9 +227,12 @@ const acts={
  async pair(){pairText=(await req('kopplung')).text;render()},
  async pwoff(){if(!await confirmBox(L('Passwort ausschalten? Danach kann jeder in deinem Netz das Radio einstellen.','Turn off the password? Then anyone on your network can change the radio.'),L('Ausschalten','Turn off')))return;await post('passwort',{neu:''});s=null;await load();say(L('Passwort ausgeschaltet','Password turned off'))},
  async restart(){if(!await confirmBox(L('Radio neu starten?','Restart the radio?'),L('Neu starten','Restart')))return;await set({neustart:1});say(L('Das Radio startet neu, das dauert etwa eine Minute','The radio restarts, which takes about a minute'))},
+ async reset(){if(!await confirmBox(L('Alle Einstellungen von Ondo löschen? Auch Name, Server, Passwort und Stationstasten sind dann weg. Das WLAN bleibt.','Delete all settings of Ondo? Name, server, password and preset keys will be gone too. The Wi-Fi stays.'),L('Zurücksetzen','Reset')))return;await set({zuruecksetzen:1});snd=null;say(L('Zurückgesetzt, Ondo startet neu','Reset, Ondo is restarting'))},
+ stations(){return stations()},
+ async maoff(){if(!await confirmBox(L('Zugangsschlüssel entfernen? Die Tasten starten dann keine Sender mehr.','Remove the access key? The keys will no longer start stations.'),L('Entfernen','Remove')))return;await set({ma_schluessel:''});snd=null;await load();render()},
  otago(){send()},otax(){up=null;drawOta()}};
 root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;try{
- if(d.v){view=d.v;history.replaceState(null,'','#'+view);if(up&&(up.ask||(up.msg&&!up.busy)))up=null;pairText='';render();scrollTo(0,0)}
+ if(d.v){view=d.v;history.replaceState(null,'','#'+view);if(up&&(up.ask||(up.msg&&!up.busy)))up=null;pairText='';render();scrollTo(0,0);opened()}
  else if(d.c){await set({befehl:d.c});setTimeout(load,400)}
  else if(d.a)await acts[d.a]()}catch(x){failed(x)}});
 root.addEventListener('input',e=>{const i=e.target;if(!('r'in i.dataset)){dirty=dirty||!!i.closest('form');return}
@@ -218,11 +240,14 @@ root.addEventListener('input',e=>{const i=e.target;if(!('r'in i.dataset)){dirty=
  if(!waiting[i.id])waiting[i.id]=setTimeout(async()=>{waiting[i.id]=0;quiet[i.id]=Date.now()+1500;try{await set({[i.id]:i.value})}catch(x){quiet[i.id]=0;failed(x)}},150)});
 root.addEventListener('change',async e=>{const i=e.target;try{
  if(i.id==='fw'){if(i.files[0])await pick(i.files[0])}
- else if(['standby','sprache','ansicht'].includes(i.id))await set({[i.id]:i.value});
+ else if(['standby','sprache','ansicht','zeitzone'].includes(i.id)){await set({[i.id]:i.value});if(i.id==='zeitzone')setTimeout(load,400)}
+ else if(i.id==='version_pruefen'){await set({version_pruefen:i.checked?1:0});await load();news();render()}
+ else if(i.dataset.k){const n='taste'+i.dataset.k;await set({[n]:i.value,[n+'_name']:i.value?i.selectedOptions[0].text.replace(/["\\]/g,"'"):''});s[n]=i.value;s[n+'_name']=i.value?i.selectedOptions[0].text:'';say(L('Gespeichert','Saved'))}
  else fields()}catch(x){failed(x)}});
 root.addEventListener('submit',async e=>{e.preventDefault();const f=e.target.id;try{
  if(f==='login'){await post('anmelden',{passwort:$('#lp').value});locked=false;s=null;await load()}
  else if(f==='conf'){await set({name:$('#name').value.trim(),quelle:$('#quelle').value,server:$('#server').value.trim(),sendspin:$('#sendspin').value.trim()});dirty=false;say(L('Gespeichert','Saved'))}
+ else if(f==='maf'){const k=$('#mak').value.trim();if(!k)return;await set({ma_schluessel:k});dirty=false;s=await req('stand');await stations()}
  else if(f==='wifi'){const v=$('#ssid').value;if(!v)return say(L('Erst Netze suchen','Search networks first'));
   await set({wlan_ssid:v==='*'?$('#ssid_text').value:v.slice(1),wlan_schluessel:$('#f-key').hidden?'':$('#key').value});$('#key').value='';dirty=false;say(L('WLAN gespeichert','Wi-Fi saved'));setTimeout(load,1200)}
  else if(f==='pwf'){const a=$('#p1').value,er=a.length<6?L('Nimm mindestens 6 Zeichen.','Use at least 6 characters.'):a!==$('#p2').value?L('Die Passwörter sind verschieden.','The passwords do not match.'):'';

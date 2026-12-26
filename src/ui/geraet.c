@@ -4,6 +4,7 @@
 #include "../sendspin/sendspin.h"
 #include "../update.h"
 #include "../zeit.h"
+#include "../zonen.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -113,6 +114,25 @@ static void statistik(struct geraet *g, const struct modell *m, int64_t t)
     pthread_mutex_unlock(&g->web->m);
 }
 
+/* Meldung nach einer Stationstaste */
+static struct { char name[SENDER_NAME]; const char *hinweis; int64_t bis; unsigned nr; } meldung;
+
+static void station(struct geraet *g, int i)
+{
+    const struct einstellungen *e = g->e;
+    meldung.hinweis = *e->taste[i] ? NULL : "No station on this key";
+    snprintf(meldung.name, sizeof meldung.name, "%s", *e->taste_name[i] ? e->taste_name[i] : e->taste[i]);
+    meldung.bis = zeit_us() + 4000000;
+    if (*e->taste[i]) station_spielen(g->station, e, e->taste[i]);
+}
+
+/* Alles auf Anfang. Es bleiben das WLAN und die Kennung, unter der Music Assistant das Radio kennt. */
+static void zuruecksetzen(struct geraet *g)
+{
+    einst_vorgaben(g->e);
+    g->neu_starten = 1;
+}
+
 static void aktion(void *arg, enum aktion a, int w)
 {
     struct geraet *g = arg;
@@ -129,6 +149,9 @@ static void aktion(void *arg, enum aktion a, int w)
     case A_STANDBY: e->standby = w; break;
     case A_SPRACHE: e->sprache = w; break;
     case A_ANSICHT: e->ansicht = w; break;
+    case A_ZEITZONE: strcpy(e->zeitzone, zonen[w].name); zone_setzen(e->zeitzone); break;
+    case A_ZURUECKSETZEN: zuruecksetzen(g); break;
+    case A_STATION: station(g, w); break;
     case A_QUELLE: e->quelle = w; break;        /* wirkt nach dem Bestaetigen, siehe geraet_thread */
     case A_WLAN_SUCHEN: wlan_suchen(g->wlan); break;
     case A_WLAN_WAEHLEN: wlan_waehlen(g->wlan, u.ssid, u.text); break;
@@ -174,6 +197,7 @@ static void uebernehmen(struct modell *m, const struct einstellungen *e)
     m->sprache = e->sprache;
     m->ansicht = e->ansicht;
     m->quelle = e->quelle;
+    m->zeitzone = zone_nummer(e->zeitzone);
 }
 
 static int zahl(const char *w, int max)
@@ -190,7 +214,7 @@ static int ausfuehren(struct oberflaeche *o, struct geraet *g, const char *zeile
     struct einstellungen neu = *g->e;
     struct player *p = g->player;
     const char *befehl = NULL, *ssid = NULL, *schluessel = "";
-    int laut = p->laut, stumm = p->stumm, neustart = 0, suchen = 0, vergessen = 0;
+    int laut = p->laut, stumm = p->stumm, neustart = 0, suchen = 0, vergessen = 0, alles_weg = 0, sender = 0;
     char b[WEB_ANFRAGE], *z, *ende, *w;
 
     snprintf(b, sizeof b, "%s", zeilen);
@@ -201,6 +225,8 @@ static int ausfuehren(struct oberflaeche *o, struct geraet *g, const char *zeile
         if (!strcmp(z, "laut")) { if ((laut = zahl(w, 100)) < 0) return -1; }
         else if (!strcmp(z, "stumm")) { if ((stumm = zahl(w, 1)) < 0) return -1; }
         else if (!strcmp(z, "neustart")) neustart = 1;
+        else if (!strcmp(z, "zuruecksetzen")) alles_weg = 1;
+        else if (!strcmp(z, "sender_laden")) sender = 1;
         else if (!strcmp(z, "wlan_suchen")) suchen = 1;
         else if (!strcmp(z, "wlan_vergessen")) vergessen = 1;
         else if (!strcmp(z, "wlan_ssid")) ssid = w;
@@ -211,6 +237,7 @@ static int ausfuehren(struct oberflaeche *o, struct geraet *g, const char *zeile
             if (!befehl) return -1;
         } else if (einst_setzen(&neu, z, w)) return -1;
     }
+    if (alles_weg) { zuruecksetzen(g); return 0; }
     if (ssid && wlan_waehlen(g->wlan, ssid, schluessel)) return -1;
     if (vergessen) wlan_vergessen(g->wlan);
     if (suchen) wlan_suchen(g->wlan);
@@ -218,6 +245,8 @@ static int ausfuehren(struct oberflaeche *o, struct geraet *g, const char *zeile
     if (laut != p->laut || stumm != p->stumm) player_laut(p, laut, stumm);
     if (befehl) g->steuerung->befehl = befehl;
     *g->e = neu;
+    zone_setzen(neu.zeitzone);
+    if (sender) station_laden(g->station, &neu);
     player_grenzen(p, neu.laut_max, neu.kh_max);
     player_klang(p, neu.bass, neu.hoehen);
     if (!o->aendern) {
@@ -276,6 +305,8 @@ static void eingabe(struct oberflaeche *o, struct geraet *g, const struct input_
     case KEY_POWER: ui_ereignis(o, E_AUSTASTE, t); break;
     case KEY_PLAY: case KEY_PLAYPAUSE: g->steuerung->befehl = "playPause"; break;
     case KEY_NEXTSONG: g->steuerung->befehl = "next"; break;
+    case KEY_F1: case KEY_F2: case KEY_F3: case KEY_F4: case KEY_F5: case KEY_F6:
+        ui_ereignis(o, (enum ereignis)(E_STATION1 + e->code - KEY_F1), t); break;
     case KEY_PREVIOUSSONG: g->steuerung->befehl = "previous"; break;
     }
 }
@@ -296,6 +327,15 @@ static void modell(struct modell *m, struct geraet *g)
     strcpy(m->wlan_ssid, g->wlan->ssid);
     snprintf(m->wlan_stand, sizeof m->wlan_stand, "%s", g->wlan->stand);
     pthread_mutex_unlock(&g->wlan->m);
+    pthread_mutex_lock(&g->station->m);
+    if (g->station->spiel_nr != meldung.nr) {
+        meldung.nr = g->station->spiel_nr;
+        meldung.hinweis = g->station->spiel_fehler;
+        meldung.bis = zeit_us() + 6000000;
+    }
+    pthread_mutex_unlock(&g->station->m);
+    snprintf(m->station, sizeof m->station, "%s", zeit_us() < meldung.bis && !meldung.hinweis ? meldung.name : "");
+    m->hinweis = zeit_us() < meldung.bis ? meldung.hinweis : NULL;
     m->firmware = g->web->update ? g->web->update->prozent : 0;
     m->verbunden = client_verbunden;
     m->wartet = sendspin_wartet;
@@ -366,7 +406,7 @@ void *geraet_thread(void *arg)
             statistik(g, &m, t);
             ui_modell(&u, &m, t);
             ui_takt(&u, t);
-            if (quelle == QUELLE_SENDSPIN) g->e->laut = g->player->laut;
+            if (quelle == QUELLE_SENDSPIN && !g->neu_starten) g->e->laut = g->player->laut;
             if (!u.aendern) { sichern(g, t, 0); uebernehmen(&u.m, g->e); }
             pthread_mutex_lock(&g->web->m);
             g->web->e = *g->e;

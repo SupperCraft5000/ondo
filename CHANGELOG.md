@@ -1,5 +1,12 @@
 # Changes
 
+## 0.8.0 – 2026-12-26
+
+- **Preset keys:** the keys 1 to 6 start a radio station or playlist from Music Assistant. Assign them on the web page under Keys. This needs an access key from Music Assistant.
+- **Time zone:** 32 places to choose from, on the radio under Menu, System, or on the web page under Display. Daylight saving time changes by itself.
+- **New versions:** the web page tells you when there is a new version on GitHub. Your browser asks, not the radio. Turn it off under System.
+- **Reset settings:** under Menu, System, or on the web page under System. Wi-Fi and Ondo itself stay.
+
 ## 0.7.1 – 2026-12-26
 
 - **Network name:** the radio reports to the router as `ondo-` plus the last six digits of its MAC address. With a cable, this applies after the next restart of the radio.

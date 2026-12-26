@@ -3,6 +3,7 @@
 #define WEB_H
 #include "../einstellungen.h"
 #include "../empfang.h"
+#include "../station.h"
 #include "../statistik.h"
 #include "../ui/oberflaeche.h"
 #include <pthread.h>
@@ -16,6 +17,7 @@ struct web {
     /* Fuehrt Zeilen "name=wert\n" aus, alle oder keine; 0 = ok */
     int (*tun)(void *arg, const char *zeilen);
     void *arg;
+    struct station *station;
     struct empfang *update;         /* NULL, wenn nicht fest installiert */
     volatile int neue_fassung;      /* 1 = eingespielt, Programm soll sich beenden; 2 = auch neue Firmware, Radio neu starten */
     char firmware[32];              /* laufende Firmware, z. B. "9.0.1 r17084" */
@@ -28,7 +30,7 @@ struct web {
 };
 
 #define WEB_ANFRAGE 4096
-#define WEB_ANTWORT 16384
+#define WEB_ANTWORT 24576
 /* 0 = Anfrage noch unvollstaendig, > 0 = vollstaendig, < 0 = zu gross oder kaputt. a ist nullterminiert. */
 int web_vollstaendig(const char *a, size_t n);
 /* Fuer POST /api/update, sobald der Kopf vollstaendig ist (a darf dahinter Binaerdaten haben): Laenge des Pakets,

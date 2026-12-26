@@ -48,7 +48,8 @@ pwsh -NoProfile -File test\web\images.ps1   # pictures of this documentation
 - Wi-Fi AR6002. The current Linux driver `ath6kl` does not support it, so the old kernel stays.
 - Framebuffer 240 x 640, 16 bit: portrait with two pages, the picture has to be rotated by 90 degrees.
 - Input: `event0` and `event1` are keys, `event2` the knobs. `REL_WHEEL` is the large knob, `REL_MISC` the volume knob; clockwise is negative.
-- Without an LMS the clock starts in 1970, so Ondo asks an NTP server.
+- Without an LMS the clock starts in 1970, so Ondo asks an NTP server (`pool.ntp.org`, once an hour). The radio has no time zone data, the rules are in `src/zonen.c`.
+- The preset keys report `KEY_F1` to `KEY_F6`.
 
 ## Sound
 
@@ -70,6 +71,11 @@ The Snapserver (0.35.0) may keep a dead connection after a power cut and then se
 - `/etc/snapradio.key` holds the identity, the pairing key and the paired servers. Keep it secret.
 - Pairing by text has not been tried with a real server.
 - Snapcast and Sendspin players cannot be in one group in Music Assistant.
+
+## Preset keys
+
+`src/station.c` sends `POST /api` to port 8095 of Music Assistant: `players/all` to find its own player by Sendspin key, MAC address or name, then `player_queues/play_media`.
+The server is the address set for Music Assistant, else the one found by mDNS (`_mass._tcp`), else the Snapserver.
 
 ## Network
 
@@ -103,4 +109,4 @@ Zig's own `memcpy` is 18 times slower on this processor than the one of glibc, s
 
 ## Ideas
 
-Presets, cover art, progress of the title, time zone setting, Opus, WPS, own picture right after switching on.
+Progress of the title, alarm clock, Opus, own picture right after switching on.
