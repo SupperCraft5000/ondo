@@ -39,7 +39,7 @@ Details, updates and the way back: [user guide](docs/guide.md).
 
 ## Known limits
 
-- Not tested yet: joining a Wi-Fi network, headphones, long-term sync with other players in one group, and the installation from firmware 7.x or 8.x.
+- Not tested yet: headphones, long-term sync with other players in one group, and the installation from firmware 7.x or 8.x.
 - The clock always shows Central European Time.
 - The radio's Wi-Fi is 2.4 GHz only and set to the US region, so channels 12 and 13 are probably missing.
 - No Opus. Set the Snapcast stream to FLAC or PCM.
