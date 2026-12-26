@@ -7,7 +7,7 @@ through [Sendspin](https://github.com/Sendspin/spec), for [Music Assistant](http
 It needs no Lyrion Music Server or Logitech Media Server (LMS), so an old Squeezebox Radio stays useful without one.
 The boot loader, the kernel and the Wi-Fi driver of the radio stay as they are.
 
-Version 0.7, see [changes](CHANGELOG.md).
+Version 0.8, see [changes](CHANGELOG.md).
 
 | [![Ondo web page with statistics of the Squeezebox Radio: dropouts, buffer, Wi-Fi signal](docs/img/home.jpg)](docs/guide.md#web-page) | [![Web page with network settings for Snapserver, Music Assistant and Wi-Fi](docs/img/network.jpg)](docs/guide.md#web-page) | [![Ondo menus on the display of the Squeezebox Radio](docs/img/display.jpg)](docs/guide.md#on-the-radio) |
 |---|---|---|
