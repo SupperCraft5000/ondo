@@ -102,6 +102,13 @@ It travels unencrypted through your home network. Enter the address of Music Ass
 The chart covers the last hour. It shows the Wi-Fi signal, or the buffer if the radio is connected by cable. Each dot is a minute with dropouts.
 The values are lost when Ondo restarts.
 
+### Battery
+
+With the battery pack for the Squeezebox Radio, the display shows the charge next to the time, and the web page shows it under Home. A bolt means that it is charging.
+
+Below 10 %, Ondo warns on the display. When the battery is empty, the radio asks for the power supply and switches itself off after two minutes. Below 20 %, updates need the power supply.
+The radio only estimates the charge. The value can be wrong at first, after the pack was put in.
+
 ### Password
 
 The password is optional. Without one, anybody on your network can change the settings.

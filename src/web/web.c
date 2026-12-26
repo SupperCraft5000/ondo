@@ -212,6 +212,7 @@ static size_t stand(struct web *w, char *aus, size_t max, int64_t jetzt)
          "\"helligkeit\":%d,\"standby\":%d,\"sprache\":%d,\"ansicht\":%d,\"update\":%d,\"kopfhoerer\":%d,\"verbunden\":%d,\"spielt\":%d,\"steuerbar\":%d,\"quelle\":%d,\"wartet\":%d,\"version_pruefen\":%d,\"ma_zugang\":%d",
          *e.passwort != 0, m.laut, m.stumm, e.laut_max, e.kh_max, e.bass, e.hoehen, e.helligkeit, e.standby, e.sprache, e.ansicht, w->update != NULL,
          m.kopfhoerer, m.verbunden, m.spielt, m.steuerbar, e.quelle, m.wartet, e.version_pruefen, *e.ma_schluessel != 0);     /* der Schluessel selbst geht nie hinaus */
+    dazu(&t, ",\"akku\":%d,\"akku_prozent\":%d,\"akku_schwach\":%d,\"akku_update\":%d", m.akku.art, m.akku.prozent, akku_schwach(&m.akku, AKKU_WARNUNG), !akku_schwach(&m.akku, AKKU_UPDATE));
     dazu_text(&t, "name", e.name);
     dazu_text(&t, "server", e.server);
     dazu_text(&t, "sendspin", e.sendspin);
@@ -305,13 +306,18 @@ long web_update_beginn(struct web *w, const char *a, size_t *kopf, char *aus, si
 {
     const char *k = strstr(a, "\r\n\r\n");
     char b[16], pw[PASSWORT_LAENGE];
+    struct akku akku;
     long l;
     if (!k || strncmp(a, "POST /api/update ", 17)) return 0;
     *kopf = (size_t)(k + 4 - a);
     if ((*antwort = herkunft(a, 1, aus, max))) return -1;
+    pthread_mutex_lock(&w->m);
+    akku = w->modell.akku;
+    pthread_mutex_unlock(&w->m);
     if (!zugang(w, a, pw)) *antwort = FEHLER("401 Unauthorized", "Please sign in");
     else if (!w->update) *antwort = FEHLER("409 Conflict", "Ondo has to be installed on the radio first");
     else if (w->neue_fassung) *antwort = FEHLER("409 Conflict", "The radio is restarting");
+    else if (akku_schwach(&akku, AKKU_UPDATE)) *antwort = FEHLER("409 Conflict", "The battery is low, connect the power supply first");
     else if (kopfzeile(a, "Transfer-Encoding", b, sizeof b) || !kopfzeile(a, "Content-Length", b, sizeof b)
              || strspn(b, "0123456789") != strlen(b) || strlen(b) > 8 || (l = atol(b)) < 1) *antwort = FEHLER("400 Bad Request", "File is missing");
     else if (l > GESAMT_MAX) *antwort = FEHLER("413 Payload Too Large", "The file is too large");

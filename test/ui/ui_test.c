@@ -174,6 +174,14 @@ int main(void)
     m.ansicht = ANSICHT_BALKEN; m.stumm = 1; ui_modell(&u, &m, t);
     for (i = 0; i < 12 && ui_bewegt(&u); i++) ui_balken(&u, h, &b);
     PRUEFE(i > 1 && i < 12);                                /* laeuft aus und kommt zur Ruhe */
+    /* Akku: in jeder Ansicht, im Menue und im Standby; leer verdeckt alles */
+    m = u.m; m.sprache = SPRACHE_DE; m.stumm = 0; m.akku.art = AKKU_BETRIEB; m.akku.prozent = 64;
+    for (m.ansicht = 0; m.ansicht < 3; m.ansicht++) { static const char *const n[] = {"k_cover", "k_ring", "k_balken"}; ui_modell(&u, &m, t); taste(E_HEIM); foto(n[m.ansicht]); }
+    m.ansicht = ANSICHT_BALKEN; m.akku.art = AKKU_LAEDT; m.akku.prozent = 35; ui_modell(&u, &m, t); taste(E_DRUECKEN); foto("k_laedt"); taste(E_HEIM);
+    { struct modell x = m; x.titel[0] = 0; x.spielt = 0; x.akku.art = AKKU_VOLL; x.akku.prozent = 100; ui_modell(&u, &x, t); foto("k_uhr"); warte(61); foto("k_standby"); PRUEFE(ui_helligkeit(&u) == 1);
+      x.akku.art = AKKU_BETRIEB; x.akku.prozent = 3; x.akku.leer = 1; ui_modell(&u, &x, t); foto("k_leer"); PRUEFE(ui_helligkeit(&u) == u.m.helligkeit); i = u.seite; taste(E_DRUECKEN); PRUEFE(u.seite == i); }
+    m.akku.art = AKKU_BETRIEB; m.akku.prozent = 8; m.hinweis = "Battery is low"; ui_modell(&u, &m, t); taste(E_HEIM); foto("k_schwach"); PRUEFE(ui_bewegt(&u));
+    m.akku.art = AKKU_KEINER; m.hinweis = NULL; m.sprache = SPRACHE_EN; ui_modell(&u, &m, t);
     /* Zufallsbedienung darf nicht abstuerzen, Werte bleiben im Rahmen */
     srand(1);
     for (i = 0; i < 200000; i++) {

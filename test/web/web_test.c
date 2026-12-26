@@ -163,6 +163,9 @@ static void update_pruefen(void)
     PRUEFE(beginn(gut, "4112") == -409);                    /* nicht fest installiert */
     w.update = &ein;
     PRUEFE(beginn(gut, "4112") == 4112 && beginn("Origin: http://192.168.1.47", "4112") == -403 && beginn("X-Snapradio: 1\r\nOrigin: http://boese.example", "4112") == -403);
+    w.modell.akku.art = AKKU_BETRIEB; w.modell.akku.prozent = 19; PRUEFE(beginn(gut, "4112") == -409 && strstr(aus, "battery is low"));
+    w.modell.akku.prozent = 20; PRUEFE(beginn(gut, "4112") == 4112); w.modell.akku.leer = 1; PRUEFE(beginn(gut, "4112") == -409);
+    w.modell.akku.art = AKKU_LAEDT; w.modell.akku.leer = 0; w.modell.akku.prozent = 1; PRUEFE(beginn(gut, "4112") == 4112);
     PRUEFE(beginn(gut, "0") == -400 && beginn(gut, "-5") == -400 && beginn(gut, "999999999999") == -400 && beginn(gut, "40000000") == -413);
     strcpy(w.e.passwort, "x"); PRUEFE(beginn(gut, "4112") == -401); w.e.passwort[0] = 0;
     PRUEFE(!paket_pruefen(paket, n, offen, v) && !strcmp(v, "9.9"));

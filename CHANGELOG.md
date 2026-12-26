@@ -1,5 +1,11 @@
 # Changes
 
+## 0.9.0 – 2026-12-26
+
+- **Battery:** radios with the battery pack show the charge on the display and on the web page, and whether it is charging.
+- **Battery:** Ondo warns below 10 %. When the battery is empty, it asks for the power supply and switches the radio off properly after two minutes.
+- **Battery:** no update below 20 % without the power supply.
+
 ## 0.8.1 – 2026-12-26
 
 - **Web page:** the tiles of different sizes are gone. Each page now has clear sections with one line per setting, the explanation on the left and the control on the right. Playback and volume are in one place.

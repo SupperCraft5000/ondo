@@ -17,11 +17,13 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/reboot.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #define LICHT "/sys/class/backlight/mxc_lcdc_bl.0/"
+#define AKKU "/sys/bus/i2c/devices/1-0010/"
 #define EINGABEN 3
 
 static struct fb_var_screeninfo var;
@@ -85,6 +87,25 @@ static void netz(struct modell *m)
     if (s >= 0) close(s);
 }
 
+static int lesen(const char *pfad)
+{
+    int v = -1;
+    FILE *f = fopen(pfad, "r");
+    if (!f) return -1;
+    if (fscanf(f, "%d", &v) != 1) v = -1;
+    fclose(f);
+    return v;
+}
+
+static void akku_lesen(struct akku *a)
+{
+    int z = lesen(AKKU "charger_state"), l, k;
+    if (z < 0) return;                  /* einzelner Lesefehler: alter Stand bleibt */
+    l = z == 1 ? 0 : lesen(AKKU "battery_charge");
+    k = z == 1 ? 0 : lesen(AKKU "battery_capacity");
+    if (z == 1 || (l >= 0 && k > 0)) akku_deuten(a, z, l, k);
+}
+
 static void statistik(struct geraet *g, const struct modell *m, int64_t t)
 {
     static int rssi;
@@ -131,6 +152,19 @@ static void zuruecksetzen(struct geraet *g)
 {
     einst_vorgaben(g->e);
     g->neu_starten = 1;
+}
+
+/* Bevor der Akku mitten im Schreiben versagt. Wie im Original ohne Umweg ueber init. */
+static void ausschalten(struct geraet *g)
+{
+    fprintf(stderr, "Battery empty, switching off\n");
+    einst_sichern(g->e, g->pfad);
+    start_gewollt();
+    client_ruhe = 1;
+    usleep(500000);
+    licht(0);
+    sync();
+    if (reboot(RB_POWER_OFF)) perror("Switching off");
 }
 
 static void aktion(void *arg, enum aktion a, int w)
@@ -359,7 +393,8 @@ void *geraet_thread(void *arg)
     struct geraet *g = arg;
     static struct bild b;
     int d = display_oeffnen(), e[EINGABEN], i, hell = -1, tty, modus = KD_TEXT, quelle = g->e->quelle;
-    int64_t naechstes = 0, netz_t = 0, neustart_t = 0, balken_t = 0;
+    struct akku_wache wache = {0, 0};
+    int64_t naechstes = 0, netz_t = 0, akku_t = 0, neustart_t = 0, balken_t = 0;
 
     if (d < 0) return NULL;
     /* Grafikmodus: sonst blinkt der Textcursor der Konsole ins Bild */
@@ -403,6 +438,16 @@ void *geraet_thread(void *arg)
             struct modell m = u.m;
             modell(&m, g);
             if (t >= netz_t) { netz(&m); netz_t = t + 5000000; }
+            if (t >= akku_t) {
+                int art = m.akku.art;
+                akku_lesen(&m.akku);
+                akku_t = t + 10000000;
+                if (m.akku.art != art) fprintf(stderr, "Battery: %s, %d %%\n", m.akku.art == AKKU_KEINER ? "none" : m.akku.art == AKKU_BETRIEB ? "in use" : m.akku.art == AKKU_LAEDT ? "charging" : "full", m.akku.prozent);
+            }
+            if (!m.firmware && !g->web->neue_fassung) switch (akku_takt(&wache, &m.akku, t)) {
+                case AKKU_HINWEIS: meldung.hinweis = "Battery is low"; meldung.bis = t + 10000000; break;
+                case AKKU_AUSSCHALTEN: ausschalten(g); wache.leer_seit = 0; break;
+            }
             statistik(g, &m, t);
             ui_modell(&u, &m, t);
             ui_takt(&u, t);

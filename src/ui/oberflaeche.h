@@ -3,6 +3,7 @@
 #define OBERFLAECHE_H
 #include "bild.h"
 #include "klangbild.h"
+#include "../akku.h"
 #include "../cover.h"
 #include "../wlan.h"
 #include <stdint.h>
@@ -31,6 +32,7 @@ struct modell {
     char station[64];               /* Name des gerade gewaehlten Senders, leer = nichts melden */
     const char *hinweis;            /* stattdessen eine feste Meldung, NULL = keine */
     unsigned cover;                 /* Nummer des Albumbilds, 0 = keins */
+    struct akku akku;
     int firmware;                   /* 0 = nichts, sonst Fortschritt des Firmware-Updates in Prozent + 1 */
 };
 

@@ -9,6 +9,7 @@
 #define LINIE FARBE(51, 56, 61)
 #define AKZENT FARBE(93, 202, 165)
 #define AUF_AKZENT FARBE(4, 52, 44)
+#define WARNUNG FARBE(240, 110, 85)
 
 #define MENUE_US 20000000LL         /* Menue ohne Bedienung: zurueck */
 #define EINGABE_US 120000000LL      /* bei WLAN-Auswahl und Passworteingabe laenger warten */
@@ -101,6 +102,10 @@ static const char *const deutsch[][2] = {
     {"Volume knob: 0-9, a-z, A-Z, Done", "Lautstärkeknopf: 0-9, a-z, A-Z, Fertig"},
     {"New firmware", "Neue Firmware"},
     {"Do not switch off", "Nicht ausschalten"},
+    {"Battery is low", "Akku ist bald leer"},
+    {"Battery empty", "Akku leer"},
+    {"Connect the power supply", "Bitte Netzteil anschließen"},
+    {"The radio switches off soon", "Das Radio schaltet sich bald aus"},
 };
 
 static const char *wort(const struct modell *m, const char *t)
@@ -275,6 +280,7 @@ void ui_ereignis(struct oberflaeche *u, enum ereignis e, int64_t t)
 {
     int r = e == E_RECHTS ? 1 : e == E_LINKS ? -1 : 0;
     if (u->m.firmware) return;          /* solange der Flash beschrieben wird */
+    if (u->m.akku.leer && e != E_LAUTER && e != E_LEISER && e != E_STUMM) return;       /* der Hinweis verdeckt die Seite */
     u->letzte_us = t;
     u->start_us = 0;
     u->neu = 1;
@@ -355,7 +361,7 @@ void ui_ereignis(struct oberflaeche *u, enum ereignis e, int64_t t)
 
 int ui_helligkeit(const struct oberflaeche *u)
 {
-    if (u->seite != S_STANDBY || u->m.firmware) return u->m.helligkeit;
+    if (u->seite != S_STANDBY || u->m.firmware || u->m.akku.leer) return u->m.helligkeit;
     return u->m.standby == STANDBY_AUS ? 0 : 1;
 }
 
@@ -376,11 +382,37 @@ static void uhrzeit(const struct modell *m, char *z, size_t n)
     else snprintf(z, n, "%02d:%02d", m->stunde, m->minute);
 }
 
+/* Akku mit rechter Kante x, davor die Prozente; Rueckgabe: linke Kante. Ohne Akku nichts. */
+static int zeichne_akku(struct bild *b, const struct modell *m, int x, int y, int zahl)
+{
+    static const signed char blitz[][2] = {{12, 3}, {11, 3}, {10, 3}, {9, 6}, {11, 3}, {10, 3}, {9, 3}};
+    const struct akku *a = &m->akku;
+    int i, voll = (a->prozent * 18 + 50) / 100;
+    char z[16];
+    if (a->art == AKKU_KEINER) return x;
+    x -= 26;
+    bild_rund(b, x, y, 24, 13, 3, GRAU);
+    bild_flaeche(b, x + 24, y + 4, 2, 5, GRAU);
+    bild_flaeche(b, x + 2, y + 2, 20, 9, GRUND);
+    bild_flaeche(b, x + 3, y + 3, voll < 3 ? 3 : voll, 7, akku_schwach(a, AKKU_WARNUNG) ? WARNUNG : a->art == AKKU_BETRIEB ? HELL : AKZENT);
+    if (a->art == AKKU_LAEDT) for (i = 0; i < 7; i++) {
+        bild_flaeche(b, x + blitz[i][0] - 1, y + 3 + i, blitz[i][1] + 2, 1, GRUND);
+        bild_flaeche(b, x + blitz[i][0], y + 3 + i, blitz[i][1], 1, HELL);
+    }
+    if (!zahl || a->art == AKKU_VOLL) return x;
+    snprintf(z, sizeof z, "%d %%", a->prozent);
+    x -= 6 + text_breite(&schrift_klein, z);
+    bild_text(b, &schrift_klein, x, y - 3, 0, GRAU, z);
+    return x;
+}
+
 static void kopfzeile(struct bild *b, const struct modell *m, const char *links)
 {
     char z[24];
+    int x;
     uhrzeit(m, z, sizeof z);
-    bild_text(b, &schrift_klein, 18, 12, 200, GRAU, links);
+    x = zeichne_akku(b, m, BILD_B - 18 - text_breite(&schrift_klein, z) - 12, 15, 1);
+    bild_text(b, &schrift_klein, 18, 12, x - 28 < 200 ? x - 28 : 200, GRAU, links);
     rechts(b, &schrift_klein, BILD_B - 18, 12, 80, GRAU, z);
 }
 
@@ -515,6 +547,7 @@ static void zeichne_wiedergabe(struct bild *b, const struct oberflaeche *u)
         if (mit_uhr(m)) {
             uhrzeit(m, z, sizeof z);
             bild_text(b, &schrift_klein, 18, 12, 200, GRAU, quelle);
+            zeichne_akku(b, m, BILD_B - 18, 15, 0);
             mitte(b, &schrift_uhr, 18, HELL, z);
         } else {
             kopfzeile(b, m, quelle);
@@ -529,7 +562,7 @@ static void zeichne_wiedergabe(struct bild *b, const struct oberflaeche *u)
 int ui_bewegt(const struct oberflaeche *u)
 {
     int i;
-    if (u->seite != S_WIEDERGABE || u->m.ansicht != ANSICHT_BALKEN || u->start_us || u->m.firmware) return 0;
+    if (u->seite != S_WIEDERGABE || u->m.ansicht != ANSICHT_BALKEN || u->start_us || u->m.firmware || u->m.akku.leer) return 0;
     if (u->m.spielt && !u->m.stumm) return 1;
     for (i = 0; i < BALKEN && !u->balken[i]; i++) ;     /* nach dem Ende noch auslaufen lassen */
     return i < BALKEN;
@@ -557,6 +590,7 @@ static void zeichne_standby(struct bild *b, const struct modell *m)
     if (m->standby == STANDBY_AUS) { bild_flaeche(b, 0, 0, BILD_B, BILD_H_, 0); return; }
     uhrzeit(m, z, sizeof z);
     mitte(b, &schrift_uhr, 48, HELL, z);
+    zeichne_akku(b, m, BILD_B - 18, 15, 1);
     if (m->stunde < 0 || m->monat < 1 || m->monat > 12) return;
     if (m->sprache == SPRACHE_DE) snprintf(z, sizeof z, "%s, %d. %s", tage_de[m->wochentag % 7], m->tag, monate_de[m->monat - 1]);
     else snprintf(z, sizeof z, "%s, %d %s", tage[m->wochentag % 7], m->tag, monate[m->monat - 1]);
@@ -685,10 +719,22 @@ static void zeichne_firmware(struct bild *b, const struct modell *m)
     mitte(b, &schrift_klein, 180, HELL, wort(m, "Do not switch off"));
 }
 
+static void zeichne_leer(struct bild *b, const struct modell *m)
+{
+    bild_rund(b, 124, 40, 68, 36, 6, GRAU);
+    bild_flaeche(b, 192, 51, 6, 14, GRAU);
+    bild_rund(b, 128, 44, 60, 28, 3, GRUND);
+    bild_flaeche(b, 132, 48, 6, 20, WARNUNG);
+    mitte(b, &schrift_titel, 96, HELL, wort(m, "Battery empty"));
+    mitte(b, &schrift_menue, 140, HELL, wort(m, "Connect the power supply"));
+    mitte(b, &schrift_klein, 180, GRAU, wort(m, "The radio switches off soon"));
+}
+
 void ui_zeichnen(struct oberflaeche *u, struct bild *b)
 {
     bild_flaeche(b, 0, 0, BILD_B, BILD_H_, GRUND);
     if (u->m.firmware) zeichne_firmware(b, &u->m);
+    else if (u->m.akku.leer) zeichne_leer(b, &u->m);
     else if (u->start_us) zeichne_start(b);
     else if (u->seite == S_WIEDERGABE) { zeichne_wiedergabe(b, u); zeichne_meldung(b, &u->m); }
     else if (u->seite == S_STANDBY) zeichne_standby(b, &u->m);

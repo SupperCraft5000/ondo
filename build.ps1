@@ -64,7 +64,7 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE) { throw 'cover_test failed' }
     Remove-Item build/cover_*.png, build/cover_*.raw -ErrorAction SilentlyContinue
 
-    Bauen test/ui/ui_test.c src/ui/bild.c src/ui/oberflaeche.c src/ui/klangbild.c src/ui/schrift_daten.c src/zonen.c -o build/ui_test.exe
+    Bauen test/ui/ui_test.c src/ui/bild.c src/ui/oberflaeche.c src/ui/klangbild.c src/ui/schrift_daten.c src/zonen.c src/akku.c -o build/ui_test.exe
     & .\build\ui_test.exe      # stores the pages as build/ui_*.ppm
     if ($LASTEXITCODE) { throw 'ui_test failed' }
 
@@ -75,6 +75,10 @@ if (-not $SkipTests) {
     Bauen test/client/einstellungen_test.c src/einstellungen.c src/zonen.c src/player.c -o build/einstellungen_test.exe -lpthread
     & .\build\einstellungen_test.exe
     if ($LASTEXITCODE) { throw 'einstellungen_test failed' }
+
+    Bauen test/client/akku_test.c src/akku.c -o build/akku_test.exe
+    & .\build\akku_test.exe
+    if ($LASTEXITCODE) { throw 'akku_test failed' }
 
     Bauen test/client/wlan_test.c src/wlan_lesen.c -o build/wlan_test.exe
     & .\build\wlan_test.exe
@@ -88,7 +92,7 @@ if (-not $SkipTests) {
     & .\build\statistik_test.exe
     if ($LASTEXITCODE) { throw 'statistik_test failed' }
 
-    Bauen test/web/web_test.c src/web/web.c src/web/sha256.c src/einstellungen.c src/zonen.c src/empfang.c src/update.c src/fremd/monocypher/monocypher.c -o build/web_test.exe -lpthread
+    Bauen test/web/web_test.c src/web/web.c src/web/sha256.c src/einstellungen.c src/zonen.c src/empfang.c src/update.c src/fremd/monocypher/monocypher.c src/akku.c -o build/web_test.exe -lpthread
     & .\build\web_test.exe
     if ($LASTEXITCODE) { throw 'web_test failed' }
 
@@ -132,7 +136,7 @@ $radio = '-target', 'arm-linux-gnueabi.2.8', '-mcpu=arm926ej_s', '-s', '-fno-san
 Bauen @radio test/radio-test/radio-test.c src/alsa.c -o build/radio-test -ldl -lrt -lm
 Bauen @radio test/radio-test/last.c -o build/last -lrt
 Bauen @radio test/radio-test/kosten.c src/speicher.c src/decoder.c src/flac.c src/player.c src/fremd/monocypher/monocypher.c -o build/kosten -ldl -lrt -lpthread
-Bauen @radio src/main.c src/speicher.c src/update.c src/empfang.c src/firmware.c src/web/web.c src/web/web_server.c src/web/sha256.c src/einstellungen.c src/zonen.c src/station.c src/statistik.c src/wlan.c src/wlan_lesen.c src/mdns.c @sendspin src/alsa.c src/ausgabe_alsa.c src/json.c src/steuerung.c src/uhr.c src/ui/geraet.c src/ui/bild.c src/ui/oberflaeche.c src/ui/klangbild.c src/ui/schrift_daten.c @kern -o build/snapradio -ldl -lrt -lpthread
+Bauen @radio src/main.c src/akku.c src/speicher.c src/update.c src/empfang.c src/firmware.c src/web/web.c src/web/web_server.c src/web/sha256.c src/einstellungen.c src/zonen.c src/station.c src/statistik.c src/wlan.c src/wlan_lesen.c src/mdns.c @sendspin src/alsa.c src/ausgabe_alsa.c src/json.c src/steuerung.c src/uhr.c src/ui/geraet.c src/ui/bild.c src/ui/oberflaeche.c src/ui/klangbild.c src/ui/schrift_daten.c @kern -o build/snapradio -ldl -lrt -lpthread
 # Ondo alone, for the web page of any radio with Ondo
 & .\build\paket.exe bauen $schluessel $fassung build/snapradio "build/ondo-$fassung.update"
 if ($LASTEXITCODE) { throw 'Update package not built' }
