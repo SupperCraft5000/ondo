@@ -85,7 +85,9 @@ The server is the address set for Music Assistant, else the one found by mDNS (`
   Both report to the DHCP server as `ondo-` plus the last six digits of that address. For the cable, Ondo adds a `hostname` line to `/etc/network/interfaces`.
   `src/wlan.c` turns on Wi-Fi only after the cable has been missing for 4 s.
 - The Wi-Fi driver can go deaf: it reports a connection, but receives nothing. `router_da()` sends one packet to the router every 10 s and looks for its answer in `/proc/net/arp`.
-  `wlan_wachen()` decides: after 60 s sign in again, after another 60 s reload the driver with `/etc/init.d/wlan`, then again after 5, 10, 20 and 30 minutes.
+  `wlan_wachen()` decides: after 60 s sign in again, after another 60 s reload the driver, then again after 5, 10, 20 and 30 minutes.
+  Unloading has a limit of 15 s, because `rmmod -w` in `/etc/init.d/wlan` can wait forever. If the driver stays, the radio restarts and the kernel log is kept in `/etc/snapradio/wlan.log`.
+- The chip stays in its normal power mode (`rec`). With `maxperf` it scans every minute while connected, and probe responses it has to cut off can make it go deaf ([details](https://github.com/ralph-irving/squeezeos/issues/25)).
 - The web server runs on port 80. Changes need a header of their own and pass a check of `Origin` and `Host`, against requests from foreign web pages.
 
 ## Installation, updates and the way back

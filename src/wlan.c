@@ -138,12 +138,13 @@ static int kabel(void)
     return c != '0';                /* im Zweifel: Kabel steckt, nichts anfassen */
 }
 
-/* Stromsparen aus: sonst kommen Pakete schubweise. Gilt bis zum naechsten Laden des Treibers */
-static void volle_leistung(void)
+/* Normaler Energiemodus. Mit "maxperf" sucht der Chip auch bei stehender Verbindung jede Minute nach Netzen; zu lange
+   Antworten fremder Netze machen ihn dann taub (github.com/ralph-irving/squeezeos/issues/25). */
+static void funk_normal(void)
 {
     static const char *const leistung[] = {"/bin/sh", "-c",
         "r=$(sed -n 's/^Revision[^:]*: *0*//p' /proc/cpuinfo); d=/lib/atheros; [ \"${r:-0}\" -ge 9 ] && d=/lib/atheros3; "
-        "$d/wmiconfig -i eth1 --power maxperf >/dev/null 2>&1", NULL};
+        "$d/wmiconfig -i eth1 --power rec >/dev/null 2>&1", NULL};
     rufen(leistung);
 }
 
@@ -180,9 +181,16 @@ static int router_da(uint32_t *gefragt)
     return da;
 }
 
+/* "wlan stop" entlaedt mit rmmod -w und wartet ohne Ende, wenn der Treiber noch benutzt wird. Deshalb hier selbst und mit
+   Zeitgrenze. Geht er nicht heraus, darf er nicht noch einmal geladen werden: dann hilft nur ein Neustart des Radios. */
 static void treiber_neu(void)
 {
-    static const char *const neu[] = {"/bin/sh", "-c", "/etc/init.d/wlan stop; /etc/init.d/wlan start", NULL};
+    static const char *const neu[] = {"/bin/sh", "-c",
+        "killall wpa_cli wpa_supplicant; sleep 2; /sbin/ifconfig eth1 0.0.0.0 down; /sbin/rmmod ar6000 & n=0; "
+        "while grep -q '^ar6000 ' /proc/modules; do n=$((n+1)); "
+        "if [ $n -gt 15 ]; then echo 'Wi-Fi: the driver cannot be unloaded, restarting the radio'; "
+        "dmesg | tail -n 80 > /etc/snapradio/wlan.log; rm -f /etc/snapradio/versuche; sync; /sbin/reboot; exit 1; fi; sleep 1; done; "
+        "/etc/init.d/wlan start", NULL};
     if (!dhcp(WLAN_PID, SIGKILL)) usleep(300000);
     unlink(WLAN_PID);               /* sonst wartet das Skript auf ein Programm, das inzwischen diese Nummer hat */
     wpa_schliessen();
@@ -203,7 +211,7 @@ static void einschalten(int id)
     fprintf(stderr, "No cable, Wi-Fi on\n");
     lan_frei = 1;
     dhcp(LAN_PID, SIGUSR2);         /* Adresse von eth0 freigeben, sonst zeigen die Routen weiter dorthin */
-    volle_leistung();
+    funk_normal();
     snprintf(b, sizeof b, "SELECT_NETWORK %d", id);
     wpa_ok(b);
     wpa_ok("REASSOCIATE");
@@ -423,7 +431,7 @@ void *wlan_thread(void *arg)
         }
         if (da) kabel_t = t;
         if (da && lan_frei && !aktiv) kabel_adresse();     /* das WLAN ging schon vor dem Einstecken aus */
-        if (erstes && !aktiv && id >= 0 && !da && schon_verbunden(ssid)) { aktiv = 1; volle_leistung(); fprintf(stderr, "Wi-Fi: still connected\n"); }
+        if (erstes && !aktiv && id >= 0 && !da && schon_verbunden(ssid)) { aktiv = 1; funk_normal(); fprintf(stderr, "Wi-Fi: still connected\n"); }
         erstes = 0;
         if (!aktiv && id >= 0 && t - kabel_t > KABEL_WEG_S * 1000000LL) { einschalten(id); aktiv = 1; }
         else if (aktiv && (da || id < 0)) { ausschalten(da); aktiv = 0; }
