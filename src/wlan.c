@@ -1,4 +1,5 @@
 #include "wlan.h"
+#include "update.h"
 #include "zeit.h"
 #include <netinet/in.h>
 #include <signal.h>
@@ -188,10 +189,19 @@ static void treiber_neu(void)
     rufen(neu);
 }
 
+static int lan_frei;               /* eth0 hat seine Adresse abgegeben und braucht beim Einstecken eine neue */
+
+static void kabel_adresse(void)
+{
+    lan_frei = 0;
+    dhcp(LAN_PID, SIGUSR1);
+}
+
 static void einschalten(int id)
 {
     char b[32];
     fprintf(stderr, "No cable, Wi-Fi on\n");
+    lan_frei = 1;
     dhcp(LAN_PID, SIGUSR2);         /* Adresse von eth0 freigeben, sonst zeigen die Routen weiter dorthin */
     volle_leistung();
     snprintf(b, sizeof b, "SELECT_NETWORK %d", id);
@@ -219,7 +229,7 @@ static void ausschalten(int kabel_da){
     wpa_ok("DISCONNECT");
     wpa_ok("DISABLE_NETWORK all");
     rufen(leer);
-    if (kabel_da) dhcp(LAN_PID, SIGUSR1);
+    if (kabel_da) kabel_adresse();
 }
 
 static int datei_schreiben(void)
@@ -317,6 +327,7 @@ static void kabel_name(const char *name)
 
 void *wlan_thread(void *arg)
 {
+    static const char *const radio_neu[] = {"/sbin/reboot", NULL};
     struct wlan *w = arg;
     /* ohne -R: beim Beenden bleibt die Adresse reserviert, sonst gibt der Router beim naechsten Mal eine andere */
     const char *const holen[] = {"/sbin/udhcpc", "-a", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
@@ -328,7 +339,8 @@ void *wlan_thread(void *arg)
     struct wlan_waechter wache = {0, 0};
     uint32_t router = 0;
     int antwort = 0;
-    int64_t gefragt_t = 0;
+    int64_t gefragt_t = 0, wpa_weg = 0;     /* wpa_weg: seit wann wpa_supplicant nicht mehr antwortet */
+    int hatte_netz = 0, versuche = 0;
     int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
 
     kabel_name(w->dhcp_name);
@@ -379,15 +391,38 @@ void *wlan_thread(void *arg)
         }
         memset(schluessel, 0, sizeof schluessel);
         if (geaendert || aktiv || id < 0) {
-            int n = wpa("LIST_NETWORKS", b, sizeof b) ? -1 : wlan_gespeichert(b, alt >= 0 ? id : -1, ssid, &gesperrt);
+            int stumm = wpa("LIST_NETWORKS", b, sizeof b), n;
+            wpa_weg = !stumm ? 0 : wpa_weg ? wpa_weg : t;
+            /* eine ausgebliebene Antwort trennt die Verbindung noch nicht */
+            n = !stumm ? wlan_gespeichert(b, alt >= 0 ? id : -1, ssid, &gesperrt) : t - wpa_weg < 10 * 1000000LL ? id : -1;
             if (n < 0) { ssid[0] = 0; if (alt >= 0) alt = -1; }
             id = n;
+            if (id >= 0) hatte_netz = 1;
             pthread_mutex_lock(&w->m);
             strcpy(w->ssid, ssid);
             pthread_mutex_unlock(&w->m);
             geaendert = 0;
         }
+        /* Nach dem Neuladen kam der Treiber nicht hoch: noch zweimal versuchen, dann hilft nur ein Neustart des Radios.
+           Nur wenn es in diesem Lauf schon ein Netz gab, sonst startete ein Radio ohne WLAN endlos neu. */
+        if (!wpa_weg) versuche = 0;
+        else if (!da && hatte_netz && t - wpa_weg > 20 * 1000000LL) {
+            if (versuche++ < 2) {
+                fprintf(stderr, "Wi-Fi: the driver did not come back, trying again\n");
+                treiber_neu();
+                wpa_weg = 0;
+                geaendert = 1;
+                aktiv = 0;
+                continue;
+            }
+            fprintf(stderr, "Wi-Fi: the driver does not come back, restarting the radio\n");
+            start_gewollt();
+            sync();
+            rufen(radio_neu);
+            versuche = 0;
+        }
         if (da) kabel_t = t;
+        if (da && lan_frei && !aktiv) kabel_adresse();     /* das WLAN ging schon vor dem Einstecken aus */
         if (erstes && !aktiv && id >= 0 && !da && schon_verbunden(ssid)) { aktiv = 1; volle_leistung(); fprintf(stderr, "Wi-Fi: still connected\n"); }
         erstes = 0;
         if (!aktiv && id >= 0 && t - kabel_t > KABEL_WEG_S * 1000000LL) { einschalten(id); aktiv = 1; }
