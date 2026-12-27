@@ -21,7 +21,7 @@ $haken = '/etc/init.d/rcS.local'
 if ($Remove) {
     # Do not touch somebody else's rcS.local
     $befehl = "[ ! -e $haken ] || grep -q snapradio $haken || { echo '$haken is not by Ondo'; exit 1; }; " +
-        "rm -f $haken /lib/atheros/athwlan.bin.z77 && rm -rf $ziel && sync && echo 'Removed. The old user interface starts the next time the radio is switched on.'"
+        "rm -f $haken && { ! grep -q 'Ondo: firmware' /lib/atheros/loadAR6000l.sh 2>/dev/null || rm -f /lib/atheros/athwlan.bin.z77; } && rm -rf $ziel && sync && echo 'Removed. The old user interface starts the next time the radio is switched on.'"
     cmd /c "ssh $sshOptionen root@$Radio `"$befehl`""
     exit $LASTEXITCODE
 }

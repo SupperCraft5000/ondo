@@ -181,7 +181,7 @@ $zip = "$PSScriptRoot\build\ondo-$fassung-installer.zip"
 $inhalt = "$PSScriptRoot\build\installer\ondo-$fassung"
 if (Test-Path "$PSScriptRoot\build\installer") { Remove-Item -Recurse -Force "$PSScriptRoot\build\installer" }
 New-Item -ItemType Directory "$inhalt\build", "$inhalt\radio" | Out-Null
-Copy-Item 'Install Ondo.cmd', 'Make Full Update.cmd', install.sh, full-update.sh, firmware.sh, install.ps1, full-update.ps1, VERSION, ssh-options.ps1, firmware.ps1, LICENSE, THIRD-PARTY.md $inhalt
+Copy-Item 'Install Ondo.cmd', 'Remove Ondo.cmd', 'Make Full Update.cmd', install.sh, full-update.sh, firmware.sh, install.ps1, full-update.ps1, VERSION, ssh-options.ps1, firmware.ps1, LICENSE, THIRD-PARTY.md $inhalt
 Copy-Item -Recurse licenses $inhalt
 Copy-Item build\snapradio, build\full-update.head, build\full-update.head.sha256 "$inhalt\build"
 Copy-Item radio\* "$inhalt\radio"

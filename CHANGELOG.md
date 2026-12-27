@@ -1,5 +1,9 @@
 # Changes
 
+## 0.9.2 – 2026-12-27
+
+- **Removing Ondo:** now part of the installer. Double-click `Remove Ondo.cmd` on Windows, or run `sh install.sh -r` on Linux.
+
 ## 0.9.1 – 2026-12-27
 
 - **Covers** now also appear with Snapcast, if the stream comes from Music Assistant and the Snapserver passes on its cover address. Otherwise the cover view shows the logo as before.

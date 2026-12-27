@@ -7,11 +7,15 @@
 .PARAMETER Radio
     Address of the radio, in case the search does not find it.
 .PARAMETER Force
-    Overwrite Ondo if it is installed already. Settings are kept.
+    Overwrite Ondo if it is installed already. Settings are kept. With -Remove: do not ask first.
+.PARAMETER Remove
+    Remove Ondo, the same as a double click on "Remove Ondo.cmd". The old user interface comes back.
+    Settings and keys (/etc/snapradio.conf, /etc/snapradio.key) stay.
 #>
 param(
     [Parameter(Position = 0)][ValidatePattern('^[A-Za-z0-9.-]+$')][string]$Radio,
-    [switch]$Force
+    [switch]$Force,
+    [switch]$Remove
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ssh-options.ps1')
@@ -19,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 $ziel = '/etc/snapradio'
 $haken = '/etc/init.d/rcS.local'
 $programm = Join-Path $PSScriptRoot 'build\snapradio'
-if (-not (Test-Path $programm)) { throw 'Run .\build.ps1 first' }
+if (-not $Remove -and -not (Test-Path $programm)) { throw 'Run .\build.ps1 first' }
 
 # --- Find the radio ---
 # All addresses of the home network, at most a /20
@@ -92,7 +96,7 @@ while (-not $Radio) {
     $e = Read-Host 'Then press Enter, or type the address of the radio'
     if ($e -match '^[A-Za-z0-9.-]+$') { $Radio = $e }
 }
-if ((Get-Ondo $Radio) -and -not $Force) {
+if (-not $Remove -and (Get-Ondo $Radio) -and -not $Force) {
     Write-Host "$Radio already runs Ondo. Updates go through its web page, which opens now."
     Write-Host 'For Ondo and the firmware in one file: start "Make Full Update.cmd".'
     Start-Process "http://$Radio/"
@@ -112,7 +116,7 @@ foreach ($s in @($sshSchluessel, 'ed25519'), @($rsa, 'rsa')) {
 $ssh = "ssh $sshOptionen -i `"$rsa`" -o StrictHostKeyChecking=accept-new -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa " +
     '-o KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1 -o Ciphers=+aes128-cbc,3des-cbc -o MACs=+hmac-sha1'
 $frage = "echo V=`$(head -n 1 /etc/squeezeos.version); grep -E 'Hardware|Revision' /proc/cpuinfo; grep -E 'MemFree|Buffers|^Cached' /proc/meminfo; " +
-    "[ -e $haken ] && ! grep -q snapradio $haken && echo FOREIGN; echo DONE"
+    "[ -e $haken ] && ! grep -q snapradio $haken && echo FOREIGN; [ -e $haken ] || [ -e $ziel ] || echo NONE; echo DONE"
 $stand = cmd /c "$ssh -o BatchMode=yes root@$Radio `"$frage`" 2>nul"
 if ("$stand" -notmatch 'DONE') {
     Write-Host 'Please enter the password of the radio. The radio shows it under Remote Login. Nothing appears while you type.'
@@ -132,6 +136,22 @@ Write-Host "Radio $Radio, firmware $version"
 if ($hardware -notmatch 'Baby') { throw 'This is not a Squeezebox Radio' }
 if ($haupt -ge 10) { throw 'UE Smart Radio firmware: convert it first, see https://lyrion.org/getting-started/migrate-from-uesr/' }
 if ($text -match 'FOREIGN') { throw "$haken already exists and is not by Ondo" }
+
+# --- Remove: the boot hook goes first, without it the radio starts the old user interface ---
+if ($Remove) {
+    if ($text -match '(?m)^NONE') { Write-Host 'Ondo is not installed on this radio.'; exit 0 }
+    if (-not $Force -and (Read-Host "Remove Ondo from $Radio and restart the radio? (y/n)") -notmatch '^(y|yes|j|ja)$') { Write-Host 'Nothing was changed.'; exit 0 }
+    # Only delete the Wi-Fi firmware if it is by Ondo: the changed load script tells. Without the files it loads the old one.
+    $wlan = '/lib/atheros'
+    $befehl = "rm -f $haken $haken.neu && { ! grep -q 'Ondo: firmware' $wlan/loadAR6000l.sh 2>/dev/null || rm -f $wlan/athwlan.bin.z77 $wlan/data.patch.z77.bin; } && " +
+        "rm -rf $ziel && sync && echo REMOVED"
+    $antwort = cmd /c "$ssh root@$Radio `"$befehl`""
+    if ("$antwort" -notmatch 'REMOVED') { throw 'Ondo could not be removed completely. Please try again' }
+    cmd /c "$ssh root@$Radio `"(sleep 1; /sbin/reboot) >/dev/null 2>&1 </dev/null &`""
+    Write-Host 'Ondo is removed. The radio restarts now and shows the old user interface.'
+    Write-Host 'The settings of Ondo stay on the radio, in case you install it again.'
+    exit 0
+}
 
 # --- Everything in one archive into the radio's memory, check it there, then install ---
 $mitFirmware = $haupt -lt 9

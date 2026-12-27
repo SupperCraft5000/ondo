@@ -1,22 +1,24 @@
 #!/bin/sh
 # Installs Ondo on a Squeezebox Radio from Linux (on Windows: "Install Ondo.cmd"). Does the same as install.ps1.
 # Finds the radio on the home network by itself. Needs no LMS. SSH has to be switched on at the radio.
-#   sh install.sh [-f] [ADDRESS]
-#   -f        overwrite Ondo if it is installed already. Settings are kept.
+#   sh install.sh [-f] [-r] [ADDRESS]
+#   -f        overwrite Ondo if it is installed already. Settings are kept. With -r: do not ask first.
+#   -r        remove Ondo. The old user interface comes back, the settings of Ondo stay on the radio.
 #   ADDRESS   address of the radio, in case the search does not find it
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 . "$here/firmware.sh"
-usage() { echo 'Usage: sh install.sh [-f] [ADDRESS]' >&2; exit 2; }
-force='' radio='' mac=''
+usage() { echo 'Usage: sh install.sh [-f] [-r] [ADDRESS]' >&2; exit 2; }
+force='' remove='' radio='' mac=''
 for a; do
 	case "$a" in
 		-f) force=1 ;;
+		-r) remove=1 ;;
 		-*|*[!A-Za-z0-9.-]*|'') usage ;;
 		*) [ -z "$radio" ] || usage; radio=$a ;;
 	esac
 done
 need ssh ssh-keygen curl tar md5sum mktemp awk
-[ -f "$here/build/snapradio" ] || fail 'build/snapradio is missing. Please unpack the ZIP again'
+[ -n "$remove" ] || [ -f "$here/build/snapradio" ] || fail 'build/snapradio is missing. Please unpack the ZIP again'
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -96,7 +98,7 @@ while [ -z "$radio" ]; do
 	read -r radio || exit 1
 	case "$radio" in *[!A-Za-z0-9.-]*|-*) radio= ;; esac
 done
-if [ -z "$force" ] && has_ondo "$radio"; then
+if [ -z "$force$remove" ] && has_ondo "$radio"; then
 	echo "$radio already runs Ondo. Updates go through its web page: http://$radio/"
 	echo 'For Ondo and the firmware in one file: sh full-update.sh'
 	show_page "$radio"
@@ -115,7 +117,7 @@ radio_sh() {
 		-o KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1 -o Ciphers=+aes128-cbc,3des-cbc -o MACs=+hmac-sha1 \
 		"$@"
 }
-ask='echo V=$(head -n 1 /etc/squeezeos.version); grep -E "Hardware|Revision" /proc/cpuinfo; grep -E "MemFree|Buffers|^Cached" /proc/meminfo; [ -e /etc/init.d/rcS.local ] && ! grep -q snapradio /etc/init.d/rcS.local && echo FOREIGN; echo DONE'
+ask='echo V=$(head -n 1 /etc/squeezeos.version); grep -E "Hardware|Revision" /proc/cpuinfo; grep -E "MemFree|Buffers|^Cached" /proc/meminfo; [ -e /etc/init.d/rcS.local ] && ! grep -q snapradio /etc/init.d/rcS.local && echo FOREIGN; [ -e /etc/init.d/rcS.local ] || [ -e /etc/snapradio ] || echo NONE; echo DONE'
 state=$(radio_sh -o BatchMode=yes "root@$radio" "$ask" 2>/dev/null </dev/null)
 case "$state" in *DONE*) ;; *)
 	echo 'Please enter the password of the radio. The radio shows it under Remote Login. Nothing appears while you type.'
@@ -136,6 +138,25 @@ echo "Radio $radio, firmware $version"
 case "$hardware" in *Baby*) ;; *) fail 'This is not a Squeezebox Radio' ;; esac
 [ "$major" -lt 10 ] || fail 'UE Smart Radio firmware: convert it first, see https://lyrion.org/getting-started/migrate-from-uesr/'
 case "$state" in *FOREIGN*) fail '/etc/init.d/rcS.local already exists and is not by Ondo' ;; esac
+
+# --- Remove: the boot hook goes first, without it the radio starts the old user interface ---
+if [ -n "$remove" ]; then
+	if printf '%s\n' "$state" | grep -q '^NONE'; then echo 'Ondo is not installed on this radio.'; exit 0; fi
+	if [ -z "$force" ]; then
+		printf 'Remove Ondo from %s and restart the radio? (y/n) ' "$radio"
+		read -r yes || exit 1
+		case "$yes" in [yY]|[yY][eE][sS]|[jJ]|[jJ][aA]) ;; *) echo 'Nothing was changed.'; exit 0 ;; esac
+	fi
+	# Only delete the Wi-Fi firmware if it is by Ondo: the changed load script tells. Without the files it loads the old one.
+	answer=$(radio_sh "root@$radio" 'h=/etc/init.d/rcS.local; w=/lib/atheros
+rm -f $h $h.neu && { ! grep -q "Ondo: firmware" $w/loadAR6000l.sh 2>/dev/null || rm -f $w/athwlan.bin.z77 $w/data.patch.z77.bin; } &&
+rm -rf /etc/snapradio && sync && echo REMOVED' </dev/null)
+	case "$answer" in *REMOVED*) ;; *) fail 'Ondo could not be removed completely. Please try again' ;; esac
+	radio_sh "root@$radio" '(sleep 1; /sbin/reboot) >/dev/null 2>&1 </dev/null &' </dev/null
+	echo 'Ondo is removed. The radio restarts now and shows the old user interface.'
+	echo 'The settings of Ondo stay on the radio, in case you install it again.'
+	exit 0
+fi
 
 # --- Everything in one archive into the radio's memory, check it there, then install ---
 pack=$tmp/pack

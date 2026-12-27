@@ -154,13 +154,16 @@ Ondo, the Wi-Fi and the pairing with Music Assistant stay.
 
 ## Removing Ondo
 
-This needs the [source code](https://github.com/SupperCraft5000/ondo), because the script is not part of the installer:
+The installer can also remove Ondo. You need the unpacked ZIP from the [latest release](https://github.com/SupperCraft5000/ondo/releases/latest).
 
-```powershell
-.\install-manual.ps1 192.168.1.20 -Remove
-```
+- **Windows:** double-click `Remove Ondo.cmd`.
+- **Linux:** run `sh install.sh -r` in the unpacked folder.
 
-After the next restart, the original user interface is back. Your settings for Ondo stay on the radio.
+It finds the radio, asks before it changes anything, removes Ondo and restarts the radio. Then the original user interface is back.
+This has only been tried on a simulated radio so far, not on a real one.
+If the search does not find the radio, add its address: `.\install.ps1 192.168.1.20 -Remove` or `sh install.sh -r 192.168.1.20`.
+
+The settings for Ondo stay on the radio, in case you install it again. The radio also keeps the community firmware 9.0.2.
 
 ## Troubleshooting
 
