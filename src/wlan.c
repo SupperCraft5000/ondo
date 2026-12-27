@@ -338,8 +338,9 @@ void *wlan_thread(void *arg)
 {
     static const char *const radio_neu[] = {"/sbin/reboot", NULL};
     struct wlan *w = arg;
-    /* ohne -R: beim Beenden bleibt die Adresse reserviert, sonst gibt der Router beim naechsten Mal eine andere */
-    const char *const holen[] = {"/sbin/udhcpc", "-a", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
+    /* ohne -a: die Pruefung, ob jemand die Adresse schon hat, schlug beim Verlaengern falschen Alarm, und die Adresse war weg.
+       ohne -R: beim Beenden bleibt die Adresse reserviert, sonst gibt der Router beim naechsten Mal eine andere */
+    const char *const holen[] = {"/sbin/udhcpc", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
                                         "-H", *w->dhcp_name ? w->dhcp_name : "ondo", "-s", "/etc/network/udhcpc_action", NULL};
     static char b[16384];
     int aktiv = 0, id = -1, geaendert = 1, gesperrt = 0, fehler = 0, erstes = 1;

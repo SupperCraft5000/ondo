@@ -87,6 +87,7 @@ The server is the address set for Music Assistant, else the one found by mDNS (`
 - The Wi-Fi driver can go deaf: it reports a connection, but receives nothing. `router_da()` sends one packet to the router every 10 s and looks for its answer in `/proc/net/arp`.
   `wlan_wachen()` decides: after 60 s sign in again, after another 60 s reload the driver, then again after 5, 10, 20 and 30 minutes.
   Unloading has a limit of 15 s, because `rmmod -w` in `/etc/init.d/wlan` can wait forever. If the driver stays, the radio restarts and the kernel log is kept in `/etc/snapradio/wlan.log`.
+- Ondo starts `udhcpc` for Wi-Fi without `-a`. With it, the radio checks at every renewal whether another device answers for its address. This raised a false alarm after three hours, and the radio gave the address back.
 - The chip stays in its normal power mode (`rec`). With `maxperf` it scans every minute while connected, and probe responses it has to cut off can make it go deaf ([details](https://github.com/ralph-irving/squeezeos/issues/25)).
 - `src/chip.c` puts firmware 2.2.1.91 for the AR6002 into `/lib/atheros` and changes `loadAR6000l.sh` to load it. It does so only if `ar6000.ko` and the script are exactly those of the community firmware 9.0.2.
   The files land in the writable layer, the originals stay in the cramfs. The chip gets the new firmware the next time the driver is loaded.
