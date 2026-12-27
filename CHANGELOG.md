@@ -1,9 +1,9 @@
 # Changes
 
-## 0.9.3 – not released yet
+## 0.9.3 – 2026-12-27
 
 - **Display:** the light sensor of the radio now dims the display when the room is dark. The brightness you set stays the upper limit. Turn it off under Menu > System > Dim in the dark, or on the web page under Display.
-- **Wi-Fi:** long answers from other networks can use up the memory of the Wi-Fi chip until it no longer receives anything. Ondo now counts them and reloads the driver in time, if possible in a pause of the music. Before, the radio could stay deaf for up to half an hour after the router had been off for some minutes.
+- **Wi-Fi:** long answers from other networks can use up the memory of the Wi-Fi chip until it no longer receives anything. Ondo now counts them and reloads the driver in time, if possible in a pause of the music. This is a likely reason why some radios stayed offline after the router had been off for some minutes.
 - **Wi-Fi:** after failed sign-ins, the radio locked its own network for longer and longer. Ondo now removes this lock.
 
 ## 0.9.2 – 2026-12-27
