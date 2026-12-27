@@ -5,6 +5,7 @@
 - **Covers** now also appear with Snapcast, if the stream comes from Music Assistant and the Snapserver passes on its cover address. Otherwise the cover view shows the logo as before.
 - **Wi-Fi:** the driver of the radio sometimes stops receiving after a long time, although it still reports a connection. Ondo now checks every 10 seconds whether the router answers. After a minute without an answer it signs in again, after another minute it reloads the driver. If the driver does not come back, the radio restarts.
 - **Wi-Fi:** Ondo no longer switches the Wi-Fi chip to full power. In that mode it keeps searching for other networks while connected, and long answers from newer routers nearby can stop it from receiving.
+- **Wi-Fi:** newer firmware (2.2.1.91) for the Wi-Fi chip, on radios with the community firmware 9.0.2. It is used after the next restart of the radio.
 - **Cable:** the radio gets its address again when you plug in the cable while Wi-Fi is off. Before, it could stay without a connection.
 - **Wi-Fi:** the radio keeps its address when it signs in again, if the router allows it.
 

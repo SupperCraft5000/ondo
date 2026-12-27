@@ -88,6 +88,9 @@ The server is the address set for Music Assistant, else the one found by mDNS (`
   `wlan_wachen()` decides: after 60 s sign in again, after another 60 s reload the driver, then again after 5, 10, 20 and 30 minutes.
   Unloading has a limit of 15 s, because `rmmod -w` in `/etc/init.d/wlan` can wait forever. If the driver stays, the radio restarts and the kernel log is kept in `/etc/snapradio/wlan.log`.
 - The chip stays in its normal power mode (`rec`). With `maxperf` it scans every minute while connected, and probe responses it has to cut off can make it go deaf ([details](https://github.com/ralph-irving/squeezeos/issues/25)).
+- `src/chip.c` puts firmware 2.2.1.91 for the AR6002 into `/lib/atheros` and changes `loadAR6000l.sh` to load it. It does so only if `ar6000.ko` and the script are exactly those of the community firmware 9.0.2.
+  The files land in the writable layer, the originals stay in the cramfs. The chip gets the new firmware the next time the driver is loaded.
+  Back to the old one, over SSH: `touch /etc/snapradio/old-wifi-firmware; rm /lib/atheros/athwlan.bin.z77; reboot`. Delete the first file to use the new one again.
 - Users of the original interface report a second fault: after the access point was off for some minutes, the radio signs in and gets an address, but no answers arrive ([forum](https://forums.lyrion.org/forum/user-forums/squeezebox-radio/106645-wifi-connection-unstable-lost-on-three-radios), autumn 2025).
   The cause is unknown; one developer suspects the newer driver 2.2.1.83. `router_da()` should notice this too, but it has not been tested with Ondo.
   Known gap: if reloading the driver does not help, Ondo keeps reloading it and does not restart the radio.

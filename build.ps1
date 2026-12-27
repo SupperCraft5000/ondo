@@ -91,6 +91,17 @@ if (-not $SkipTests) {
     & .\build\wlan_test.exe
     if ($LASTEXITCODE) { throw 'wlan_test failed' }
 
+    # Needs ar6000.ko and loadAR6000l.sh from /lib/atheros of the community firmware
+    $atheros = 'toolchain\firmware\atheros'
+    if (Test-Path $atheros\ar6000.ko) {
+        Bauen test/client/chip_test.c src/chip.c src/web/sha256.c -o build/chip_test.exe
+        Remove-Item -Recurse -Force build\chip -ErrorAction SilentlyContinue
+        Copy-Item -Recurse $atheros build\chip
+        & .\build\chip_test.exe build/chip
+        if ($LASTEXITCODE) { throw 'chip_test failed' }
+        Remove-Item -Recurse -Force build\chip
+    } else { Write-Warning "$atheros is missing, test of the Wi-Fi chip firmware skipped" }
+
     Bauen test/client/station_test.c src/station.c src/einstellungen.c src/zonen.c src/mdns.c src/json.c src/netz.c -Wno-sign-compare -o build/station_test.exe -lws2_32 -lpthread
     & .\build\station_test.exe
     if ($LASTEXITCODE) { throw 'station_test failed' }
@@ -143,7 +154,7 @@ $radio = '-target', 'arm-linux-gnueabi.2.8', '-mcpu=arm926ej_s', '-s', '-fno-san
 Bauen @radio test/radio-test/radio-test.c src/alsa.c -o build/radio-test -ldl -lrt -lm
 Bauen @radio test/radio-test/last.c -o build/last -lrt
 Bauen @radio test/radio-test/kosten.c src/speicher.c src/decoder.c src/flac.c src/player.c src/fremd/monocypher/monocypher.c -o build/kosten -ldl -lrt -lpthread
-Bauen @radio src/main.c src/akku.c src/speicher.c src/update.c src/empfang.c src/firmware.c src/web/web.c src/web/web_server.c src/web/sha256.c src/einstellungen.c src/zonen.c src/station.c src/statistik.c src/wlan.c src/wlan_lesen.c src/mdns.c @sendspin src/alsa.c src/ausgabe_alsa.c src/json.c src/steuerung.c src/uhr.c src/ui/geraet.c src/ui/bild.c src/ui/oberflaeche.c src/ui/klangbild.c src/ui/schrift_daten.c @kern -o build/snapradio -ldl -lrt -lpthread
+Bauen @radio src/main.c src/akku.c src/speicher.c src/update.c src/empfang.c src/firmware.c src/web/web.c src/web/web_server.c src/web/sha256.c src/einstellungen.c src/zonen.c src/station.c src/statistik.c src/wlan.c src/wlan_lesen.c src/chip.c src/mdns.c @sendspin src/alsa.c src/ausgabe_alsa.c src/json.c src/steuerung.c src/uhr.c src/ui/geraet.c src/ui/bild.c src/ui/oberflaeche.c src/ui/klangbild.c src/ui/schrift_daten.c @kern -o build/snapradio -ldl -lrt -lpthread
 # Ondo alone, for the web page of any radio with Ondo
 & .\build\paket.exe bauen $schluessel $fassung build/snapradio "build/ondo-$fassung.update"
 if ($LASTEXITCODE) { throw 'Update package not built' }

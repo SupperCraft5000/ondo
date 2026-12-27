@@ -18,5 +18,8 @@
 *.exe binary
 *.dll binary
 
+*.bin binary
+*.z77 binary
+
 # Run on the radio
 radio/* text eol=lf

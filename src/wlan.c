@@ -1,4 +1,5 @@
 #include "wlan.h"
+#include "chip.h"
 #include "update.h"
 #include "zeit.h"
 #include <netinet/in.h>
@@ -352,6 +353,7 @@ void *wlan_thread(void *arg)
     int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
 
     kabel_name(w->dhcp_name);
+    if (chip_firmware("/lib/atheros", "/etc/snapradio/old-wifi-firmware") > 0) fprintf(stderr, "Wi-Fi chip firmware changed, used from the next restart of the radio\n");
     wpa_reparieren();
     while (!*w->ende) {
         static char ssid[33];
