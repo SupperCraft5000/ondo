@@ -186,3 +186,5 @@ The settings for Ondo stay on the radio, in case you install it again. The radio
 4. Hold **Plus** while switching on: factory reset. This also deletes Ondo, the Wi-Fi settings and the SSH access.
 
 Steps 3 and 4 only work when the radio was completely without power.
+
+**Something else?** Please open a [bug report](https://github.com/SupperCraft5000/ondo/issues/new?template=bug_report.yml).

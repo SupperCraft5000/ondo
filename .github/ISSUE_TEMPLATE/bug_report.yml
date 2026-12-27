@@ -1,0 +1,87 @@
+name: Bug report
+description: Something about Ondo does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a problem. English or German is fine.
+        Many problems are already covered under [Troubleshooting](https://github.com/SupperCraft5000/ondo/blob/main/docs/guide.md#troubleshooting).
+
+        **This page is public.** Please remove passwords, access keys, Wi-Fi names and MAC addresses from texts and pictures.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: What did you do, what happened, and what did you expect? Copy messages from the display or the web page word for word.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Ondo version
+      description: On the web page of the radio under System.
+      placeholder: 0.9.1
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware of the radio
+      description: If you know it.
+      placeholder: 9.0.2 r17164
+  - type: dropdown
+    id: area
+    attributes:
+      label: What is it about?
+      options:
+        - Installation or update
+        - Wi-Fi or cable
+        - Sound, dropouts or sync
+        - Display, keys or knobs
+        - Web page
+        - Battery
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where does the music come from?
+      options:
+        - Snapcast
+        - Music Assistant through Sendspin
+        - Music Assistant through Snapcast
+        - Not relevant or not set up yet
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: How is the radio connected?
+      options:
+        - Wi-Fi
+        - Cable
+        - Both happen
+    validations:
+      required: true
+  - type: textarea
+    id: when
+    attributes:
+      label: How often, and since when?
+      description: For example always, about every three hours, or since the update to a certain version. For Wi-Fi problems, the model of your router helps too.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log of the radio
+      description: |
+        Only if you have SSH access. The log is lost when the radio restarts, so copy it before that. On the radio:
+        `grep -vE "dropbear|passw" /var/log/messages | tail -n 150; dmesg | tail -n 50`
+        For problems with the installer, paste its output here instead.
+        Remove Wi-Fi names and addresses that you do not want to publish.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures and anything else
+      description: A photo of the display or a screenshot of the web page often helps.
