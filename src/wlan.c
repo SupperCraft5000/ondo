@@ -166,7 +166,7 @@ static int router_da(uint32_t *gefragt)
     r = wlan_router(b);
     if (!r) { *gefragt = 0; return 1; }         /* Netz ohne Router: nichts zu pruefen */
     ganz_lesen("/proc/net/arp", b, sizeof b);
-    da = r != *gefragt || wlan_nachbar(b, r);
+    da = r == *gefragt && wlan_nachbar(b, r);      /* erst nach der ersten Antwort gilt das Netz als gut */
     *gefragt = r;
     if ((s = socket(AF_INET, SOCK_DGRAM, 0)) >= 0) {
         memset(&a, 0, sizeof a);
@@ -327,7 +327,7 @@ void *wlan_thread(void *arg)
     char altname[33] = "", gemeldet[32] = "";
     struct wlan_waechter wache = {0, 0};
     uint32_t router = 0;
-    int antwort = 1;
+    int antwort = 0;
     int64_t gefragt_t = 0;
     int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
 
@@ -412,10 +412,10 @@ void *wlan_thread(void *arg)
             }
             if (strcmp(zustand, gemeldet)) { strcpy(gemeldet, zustand); fprintf(stderr, "Wi-Fi: %s\n", zustand); }
         }
-        if (!aktiv || alt >= 0 || gesperrt) { wache.seit = 0; router = 0; antwort = 1; }
+        if (!aktiv || alt >= 0 || gesperrt) { wache.seit = 0; router = 0; antwort = 0; }
         else {
             int verbunden = !strcmp(stand, "Connected");
-            if (!verbunden) { router = 0; antwort = 1; }
+            if (!verbunden) { router = 0; antwort = 0; }
             else if (t - gefragt_t > 10000000) { antwort = router_da(&router); gefragt_t = t; }
             switch (wlan_wachen(&wache, verbunden && antwort, t)) {
             case WLAN_NEU_ANMELDEN:
