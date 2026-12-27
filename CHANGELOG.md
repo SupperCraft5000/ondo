@@ -3,6 +3,8 @@
 ## 0.9.1 – 2026-12-27
 
 - **Covers** now also appear with Snapcast, if the stream comes from Music Assistant and the Snapserver passes on its cover address. Otherwise the cover view shows the logo as before.
+- **Wi-Fi:** the driver of the radio sometimes stops receiving after a long time, although it still reports a connection. Ondo now checks every 10 seconds whether the router answers. After a minute without an answer it signs in again, after another minute it reloads the driver.
+- **Wi-Fi:** the radio keeps its address when it signs in again, if the router allows it.
 
 ## 0.9.0 – 2026-12-26
 

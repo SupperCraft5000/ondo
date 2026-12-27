@@ -52,6 +52,31 @@ int main(void)
         PRUEFE(wlan_datei_ok(gut, sizeof gut - 1) && !wlan_datei_ok(gut, sizeof gut));
         PRUEFE(!wlan_datei_ok(nullen, sizeof nullen) && !wlan_datei_ok("", 0) && !wlan_datei_ok("network={\n", 10));
     }
+    {
+        static const char route[] = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+            "eth0\t00000000\t0201A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\neth1\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\neth1\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n";
+        static const char arp[] = "IP address       HW type     Flags       HW address            Mask     Device\n"
+            "192.168.1.1      0x1         0x2         00:11:22:33:44:55     *        eth0\n192.168.1.1      0x1         0x%d         00:11:22:33:44:55     *        eth1\n";
+        struct wlan_waechter w = {0, 0};
+        int64_t t = 1000000, letzte = 0;
+        uint32_t r = wlan_router(route);
+        int was, anmelden = 0, treiber = 0;
+        PRUEFE(r == 0x0101A8C0 && !wlan_router("Iface\n") && !wlan_router(""));
+        snprintf(b, sizeof b, arp, 2); PRUEFE(wlan_nachbar(b, r) && !wlan_nachbar(b, r + 1));
+        snprintf(b, sizeof b, arp, 0); PRUEFE(!wlan_nachbar(b, r) && !wlan_nachbar("", r));
+        for (i = 0; i < 1000; i++, t += 500000) PRUEFE(!wlan_wachen(&w, i % 100 < 40, t));     /* kurze Ausfaelle: nichts tun */
+        wlan_wachen(&w, 1, t); letzte = t;
+        for (i = 0; i < 2 * 3600 * 2; i++) {                    /* zwei Stunden taub */
+            t += 500000;
+            if (!(was = wlan_wachen(&w, 0, t))) continue;
+            if (was == WLAN_NEU_ANMELDEN) { anmelden++; PRUEFE(!treiber && t - letzte == 60000000); }
+            else if (++treiber == 1) PRUEFE(anmelden == 1 && t - letzte == 60000000);
+            else PRUEFE(t - letzte >= 300000000);
+            letzte = t;
+        }
+        PRUEFE(anmelden == 1 && treiber >= 4 && treiber < 8);
+        PRUEFE(!wlan_wachen(&w, 1, t) && !w.stufe);             /* geht wieder: von vorn */
+    }
     srand(1);
     for (i = 0; i < 300000; i++) {          /* verfaelschte Antworten */
         int l = rand() % (int)sizeof scan, m;

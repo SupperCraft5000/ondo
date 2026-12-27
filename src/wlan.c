@@ -1,5 +1,6 @@
 #include "wlan.h"
 #include "zeit.h"
+#include <netinet/in.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -136,15 +137,63 @@ static int kabel(void)
     return c != '0';                /* im Zweifel: Kabel steckt, nichts anfassen */
 }
 
-static void einschalten(int id)
+/* Stromsparen aus: sonst kommen Pakete schubweise. Gilt bis zum naechsten Laden des Treibers */
+static void volle_leistung(void)
 {
     static const char *const leistung[] = {"/bin/sh", "-c",
         "r=$(sed -n 's/^Revision[^:]*: *0*//p' /proc/cpuinfo); d=/lib/atheros; [ \"${r:-0}\" -ge 9 ] && d=/lib/atheros3; "
         "$d/wmiconfig -i eth1 --power maxperf >/dev/null 2>&1", NULL};
+    rufen(leistung);
+}
+
+static void ganz_lesen(const char *pfad, char *b, size_t n)
+{
+    FILE *f = fopen(pfad, "r");
+    size_t k = f ? fread(b, 1, n - 1, f) : 0;
+    b[k] = 0;
+    if (f) fclose(f);
+}
+
+/* Antwortet der Router noch? Ein Paket an ihn zwingt den Kernel, seine MAC-Adresse zu pruefen; das Ergebnis steht beim
+   naechsten Aufruf in der ARP-Tabelle. Haelt zugleich die Verbindung wach, wenn sonst nichts laeuft. */
+static int router_da(uint32_t *gefragt)
+{
+    static char b[8192];
+    struct sockaddr_in a;
+    uint32_t r;
+    int s, da;
+    ganz_lesen("/proc/net/route", b, sizeof b);
+    r = wlan_router(b);
+    if (!r) { *gefragt = 0; return 1; }         /* Netz ohne Router: nichts zu pruefen */
+    ganz_lesen("/proc/net/arp", b, sizeof b);
+    da = r != *gefragt || wlan_nachbar(b, r);
+    *gefragt = r;
+    if ((s = socket(AF_INET, SOCK_DGRAM, 0)) >= 0) {
+        memset(&a, 0, sizeof a);
+        a.sin_family = AF_INET;
+        a.sin_port = htons(9);                  /* discard */
+        a.sin_addr.s_addr = r;
+        sendto(s, "", 1, MSG_DONTWAIT, (struct sockaddr *)&a, sizeof a);
+        close(s);
+    }
+    return da;
+}
+
+static void treiber_neu(void)
+{
+    static const char *const neu[] = {"/bin/sh", "-c", "/etc/init.d/wlan stop; /etc/init.d/wlan start", NULL};
+    if (!dhcp(WLAN_PID, SIGKILL)) usleep(300000);
+    unlink(WLAN_PID);               /* sonst wartet das Skript auf ein Programm, das inzwischen diese Nummer hat */
+    wpa_schliessen();
+    rufen(neu);
+}
+
+static void einschalten(int id)
+{
     char b[32];
     fprintf(stderr, "No cable, Wi-Fi on\n");
     dhcp(LAN_PID, SIGUSR2);         /* Adresse von eth0 freigeben, sonst zeigen die Routen weiter dorthin */
-    rufen(leistung);                /* Stromsparen aus: sonst kommen Pakete schubweise */
+    volle_leistung();
     snprintf(b, sizeof b, "SELECT_NETWORK %d", id);
     wpa_ok(b);
     wpa_ok("REASSOCIATE");
@@ -269,12 +318,17 @@ static void kabel_name(const char *name)
 void *wlan_thread(void *arg)
 {
     struct wlan *w = arg;
-    const char *const holen[] = {"/sbin/udhcpc", "-R", "-a", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
+    /* ohne -R: beim Beenden bleibt die Adresse reserviert, sonst gibt der Router beim naechsten Mal eine andere */
+    const char *const holen[] = {"/sbin/udhcpc", "-a", "-p", WLAN_PID, "-b", "--syslog", "-i", "eth1",
                                         "-H", *w->dhcp_name ? w->dhcp_name : "ondo", "-s", "/etc/network/udhcpc_action", NULL};
     static char b[16384];
     int aktiv = 0, id = -1, geaendert = 1, gesperrt = 0, fehler = 0, erstes = 1;
     int alt = -1;                   /* >= 0: id ist ein neues Netz auf Probe, alt das bisherige */
     char altname[33] = "", gemeldet[32] = "";
+    struct wlan_waechter wache = {0, 0};
+    uint32_t router = 0;
+    int antwort = 1;
+    int64_t gefragt_t = 0;
     int64_t kabel_t = zeit_us(), suche_t = 0, probe_t = 0, such_seit = 0;
 
     kabel_name(w->dhcp_name);
@@ -334,7 +388,7 @@ void *wlan_thread(void *arg)
             geaendert = 0;
         }
         if (da) kabel_t = t;
-        if (erstes && !aktiv && id >= 0 && !da && schon_verbunden(ssid)) { aktiv = 1; fprintf(stderr, "Wi-Fi: still connected\n"); }
+        if (erstes && !aktiv && id >= 0 && !da && schon_verbunden(ssid)) { aktiv = 1; volle_leistung(); fprintf(stderr, "Wi-Fi: still connected\n"); }
         erstes = 0;
         if (!aktiv && id >= 0 && t - kabel_t > KABEL_WEG_S * 1000000LL) { einschalten(id); aktiv = 1; }
         else if (aktiv && (da || id < 0)) { ausschalten(da); aktiv = 0; }
@@ -357,6 +411,26 @@ void *wlan_thread(void *arg)
                 stand = wlan_feld(b, "ip_address", ip, sizeof ip) ? "Connected" : "Getting address";
             }
             if (strcmp(zustand, gemeldet)) { strcpy(gemeldet, zustand); fprintf(stderr, "Wi-Fi: %s\n", zustand); }
+        }
+        if (!aktiv || alt >= 0 || gesperrt) { wache.seit = 0; router = 0; antwort = 1; }
+        else {
+            int verbunden = !strcmp(stand, "Connected");
+            if (!verbunden) { router = 0; antwort = 1; }
+            else if (t - gefragt_t > 10000000) { antwort = router_da(&router); gefragt_t = t; }
+            switch (wlan_wachen(&wache, verbunden && antwort, t)) {
+            case WLAN_NEU_ANMELDEN:
+                fprintf(stderr, "Wi-Fi: %s for a minute, signing in again\n", verbunden ? "no answer from the router" : stand);
+                dhcp(WLAN_PID, SIGTERM);        /* wird nach dem Verbinden neu gestartet */
+                wpa_ok("DISCONNECT");
+                wpa_ok("REASSOCIATE");
+                break;
+            case WLAN_TREIBER_NEU:
+                fprintf(stderr, "Wi-Fi: still %s, restarting the driver\n", verbunden ? "no answer from the router" : stand);
+                treiber_neu();
+                aktiv = 0;                      /* der naechste Durchlauf verbindet wieder */
+                geaendert = 1;
+                break;
+            }
         }
         if (alt >= 0 && aktiv && !strcmp(stand, "Connected")) {
             nur_dieses(id);

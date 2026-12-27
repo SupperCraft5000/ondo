@@ -4,6 +4,7 @@
 #define WLAN_H
 #include <pthread.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #define WLAN_MAX 16
 enum { WLAN_OFFEN, WLAN_PASSWORT, WLAN_UNGEEIGNET };
@@ -41,4 +42,12 @@ int netz_datei(const char *alt, const char *name, char *b, size_t n);
 /* 0 = Inhalt von wpa_supplicant.conf ist zerstoert, z. B. voller Nullbytes */
 int wlan_datei_ok(const char *inhalt, size_t n);
 int wlan_eingabe_ok(const char *ssid, const char *schluessel);
+/* Router von eth1 aus /proc/net/route, so wie er dort steht (Netzreihenfolge im Speicher); 0 = keiner */
+uint32_t wlan_router(const char *route);
+/* Hat der Nachbar ip laut /proc/net/arp auf eth1 geantwortet? */
+int wlan_nachbar(const char *arp, uint32_t ip);
+/* Waechter: der Treiber wird manchmal taub und meldet trotzdem "verbunden". gut = das Netz antwortet gerade */
+enum { WLAN_NICHTS, WLAN_NEU_ANMELDEN, WLAN_TREIBER_NEU };
+struct wlan_waechter { int64_t seit; int stufe; };      /* seit: zuletzt gut oder zuletzt eingegriffen; 0 = von vorn */
+int wlan_wachen(struct wlan_waechter *w, int gut, int64_t t);
 #endif

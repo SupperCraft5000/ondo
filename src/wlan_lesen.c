@@ -156,3 +156,35 @@ int wlan_eingabe_ok(const char *ssid, const char *k)
     for (; *k; k++) if ((unsigned char)*k < 32 || (unsigned char)*k > 126) return 0;
     return 1;
 }
+
+uint32_t wlan_router(const char *z)
+{
+    for (z = strchr(z, '\n'); z && *++z; z = strchr(z, '\n')) {
+        unsigned ziel, router, art;
+        if (sscanf(z, "eth1 %x %x %x", &ziel, &router, &art) == 3 && !ziel && router && (art & 3) == 3) return router;
+    }
+    return 0;
+}
+
+int wlan_nachbar(const char *z, uint32_t ip)
+{
+    uint8_t s[4];
+    memcpy(s, &ip, 4);
+    for (z = strchr(z, '\n'); z && *++z; z = strchr(z, '\n')) {
+        unsigned a, b, c, d, art;
+        char geraet[16];
+        if (sscanf(z, "%u.%u.%u.%u %*x %x %*s %*s %15s", &a, &b, &c, &d, &art, geraet) == 6 &&
+            a == s[0] && b == s[1] && c == s[2] && d == s[3] && !strcmp(geraet, "eth1")) return (art & 2) != 0;
+    }
+    return 0;
+}
+
+int wlan_wachen(struct wlan_waechter *w, int gut, int64_t t)
+{
+    int64_t geduld = 60;            /* Anmelden und Adresse holen dauern bis zu 35 s */
+    if (gut || !w->seit) { w->seit = t; w->stufe = 0; return WLAN_NICHTS; }
+    if (w->stufe > 1) geduld = w->stufe > 4 ? 1800 : 300 << (w->stufe - 2);     /* Router aus: immer seltener */
+    if (t - w->seit < geduld * 1000000) return WLAN_NICHTS;
+    w->seit = t;
+    return w->stufe++ ? WLAN_TREIBER_NEU : WLAN_NEU_ANMELDEN;
+}
