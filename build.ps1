@@ -59,6 +59,13 @@ if (-not $SkipTests) {
             ffmpeg -v error -y -i "build/cover_$f.png" -f rawvideo -pix_fmt rgba "build/cover_$f.raw"
             $bilder += "build/cover_$f"
         }
+        # Other sizes, fitted into 140 x 140
+        foreach ($f in @('160x160', '140:140'), @('160x90', '140:78'), @('90x160', '78:140'), @('80x80', '140:140')) {
+            $n = "build/cover_passt$($f[0])"
+            ffmpeg -v error -y -f lavfi -i "testsrc2=s=$($f[0]),format=rgb24" -frames:v 1 "$n.png"
+            ffmpeg -v error -y -i "$n.png" -vf "scale=$($f[1]):flags=area,pad=140:140:(ow-iw)/2:(oh-ih)/2" -f rawvideo -pix_fmt rgba "$n.raw"
+            $bilder += $n
+        }
     }
     & .\build\cover_test.exe @bilder
     if ($LASTEXITCODE) { throw 'cover_test failed' }
@@ -68,7 +75,7 @@ if (-not $SkipTests) {
     & .\build\ui_test.exe      # stores the pages as build/ui_*.ppm
     if ($LASTEXITCODE) { throw 'ui_test failed' }
 
-    Bauen test/client/steuerung_test.c src/steuerung.c src/json.c src/netz.c -Wno-sign-compare -o build/steuerung_test.exe -lws2_32 -lpthread
+    Bauen test/client/steuerung_test.c src/steuerung.c src/cover.c src/json.c src/netz.c -Wno-sign-compare -o build/steuerung_test.exe -lws2_32 -lpthread
     & .\build\steuerung_test.exe
     if ($LASTEXITCODE) { throw 'steuerung_test failed' }
 
@@ -176,12 +183,14 @@ $fertig = "$inhalt\ondo-$fassung-with-firmware.update"
 if ((Get-FileHash $fertig -Algorithm SHA256).Hash -ne $summe) { throw 'full-update.ps1 failed' }
 Remove-Item $fertig
 # The same for Linux, with the shell that comes with Git
-$sh = Join-Path (Split-Path (Split-Path (Get-Command git).Source)) 'bin\sh.exe'
-if (Test-Path $sh) {
+$git = Split-Path (Split-Path (Get-Command git).Source)      # Git\cmd, or Git\mingw64\bin inside Git Bash
+$sh = "$git\bin\sh.exe", "$git\..\bin\sh.exe" | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($sh) {
     & $sh "$inhalt/full-update.sh" | Out-Null
     if ($LASTEXITCODE -or (Get-FileHash $fertig -Algorithm SHA256).Hash -ne $summe) { throw 'full-update.sh failed' }
     Remove-Item $fertig
-} else { Write-Warning 'sh is missing, full-update.sh not tested' }Remove-Item -Recurse -Force "$inhalt\toolchain"
+} else { Write-Warning 'sh is missing, full-update.sh not tested' }
+Remove-Item -Recurse -Force "$inhalt\toolchain"
 if ((Get-ChildItem -Recurse -File $inhalt | Measure-Object Length -Sum).Sum -gt 2MB) { throw 'The installer contains too much' }
 Compress-Archive -Force $inhalt $zip
 Remove-Item -Recurse -Force "$PSScriptRoot\build\installer"

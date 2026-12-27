@@ -62,6 +62,8 @@ pwsh -NoProfile -File test\web\images.ps1   # pictures of this documentation
 ## Snapcast
 
 The Snapserver (0.35.0) may keep a dead connection after a power cut and then sends stream changes only to that one.
+Covers: `steuerung_bild_thread()` takes `artUrl` from the stream metadata and orders a 160 x 160 PNG from the image proxy of Music Assistant, because the decoder reads only PNG. Other addresses are ignored.
+
 `verwaist()` in `src/client.c` compares with the control interface (port 1705) and reconnects.
 
 ## Sendspin

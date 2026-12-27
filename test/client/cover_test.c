@@ -1,4 +1,4 @@
-/* PNG-Dekoder gegen ffmpeg: cover_test [NAME...] liest NAME.png und NAME.raw (RGBA). Danach beschaedigte Dateien. */
+/* PNG-Dekoder gegen ffmpeg: cover_test [NAME...] liest NAME.png und NAME.raw (RGBA, 140 x 140; heisst es *_passt*, darf es wenig abweichen). Danach beschaedigte Dateien. */
 #include "../../src/cover.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,13 +23,19 @@ int main(int c, char **v)
     for (k = 1; k < c; k++) {
         long n = 0, m = 0;
         uint8_t *d = laden(v[k], "png", &n), *r = laden(v[k], "raw", &m), *x;
-        int falsch = 0;
+        int falsch = 0, passt = strstr(v[k], "_passt") != NULL;
+        long weit = 0;
         if (!d || !r || m != COVER * COVER * 4 || png_lesen(d, (size_t)n, b)) { printf("FEHLER %s\n", v[k]); fehler = 1; continue; }
         for (i = 0; i < COVER * COVER; i++) {
             uint8_t *q = r + 4 * i;
             unsigned a = q[3];
+            if (passt) {
+                weit += abs((b[i] >> 11) * 8 + 4 - q[0]) + abs((b[i] >> 5 & 63) * 4 + 2 - q[1]) + abs((b[i] & 31) * 8 + 4 - q[2]);
+                continue;
+            }
             falsch += b[i] != (uint16_t)((q[0] * a / 255) >> 3 << 11 | (q[1] * a / 255) >> 2 << 5 | (q[2] * a / 255) >> 3);
         }
+        if (weit / (COVER * COVER * 3) > 4) { printf("FEHLER %s: im Mittel %ld daneben\n", v[k], weit / (COVER * COVER * 3)); fehler = 1; }
         if (falsch) { printf("FEHLER %s: %d Punkte falsch\n", v[k], falsch); fehler = 1; }
         for (i = 0; i < n; i += 1 + i / 50) png_lesen(d, (size_t)i, b);         /* abgeschnitten */
         srand(1);

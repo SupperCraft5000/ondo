@@ -1,5 +1,9 @@
 # Changes
 
+## 0.9.1 – 2026-12-27
+
+- **Covers** now also appear with Snapcast, if the stream comes from Music Assistant and the Snapserver passes on its cover address. Otherwise the cover view shows the logo as before.
+
 ## 0.9.0 – 2026-12-26
 
 - **Battery:** radios with the battery pack show the charge on the display and on the web page, and whether it is charging.

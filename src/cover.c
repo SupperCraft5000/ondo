@@ -150,26 +150,53 @@ static uint8_t paeth(int a, int b, int c)
     return (uint8_t)(pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
 }
 
+/* RGB auf COVER x COVER einpassen, jeder Zielpunkt ist der Mittelwert seiner Flaeche */
+static void einpassen(const uint8_t *rgb, unsigned b, unsigned h, uint16_t *aus)
+{
+    unsigned zb = b >= h ? COVER : b * COVER / h, zh = h >= b ? COVER : h * COVER / b, x, y, sx, sy, k;
+    if (!zb) zb = 1;
+    if (!zh) zh = 1;
+    memset(aus, 0, COVER * COVER * sizeof *aus);
+    aus += (COVER - zh) / 2 * COVER + (COVER - zb) / 2;
+    for (y = 0; y < zh; y++, aus += COVER)
+        for (x = 0; x < zb; x++) {
+            uint32_t summe[3] = {0, 0, 0};
+            unsigned x0 = x * b, x1 = x0 + b, y0 = y * h, y1 = y0 + h;      /* in 1/zb und 1/zh Quellpunkten */
+            for (sy = y0 / zh; sy * zh < y1; sy++) {
+                unsigned gy = ((sy + 1) * zh < y1 ? (sy + 1) * zh : y1) - (sy * zh > y0 ? sy * zh : y0);
+                for (sx = x0 / zb; sx * zb < x1; sx++) {
+                    unsigned g = gy * (((sx + 1) * zb < x1 ? (sx + 1) * zb : x1) - (sx * zb > x0 ? sx * zb : x0));
+                    for (k = 0; k < 3; k++) summe[k] += g * rgb[(sy * b + sx) * 3 + k];
+                }
+            }
+            for (k = 0; k < 3; k++) summe[k] /= b * h;
+            aus[x] = (uint16_t)(summe[0] >> 3 << 11 | summe[1] >> 2 << 5 | summe[2] >> 3);
+        }
+}
+
 int png_lesen(const uint8_t *d, size_t n, uint16_t *aus)
 {
     static const uint8_t marke[] = {137, 'P', 'N', 'G', 13, 10, 26, 10}, kanaele[] = {1, 0, 3, 1, 2, 0, 4};
-    uint8_t *z = malloc(n + 1), *roh = NULL;    /* z: alle IDAT-Teile hintereinander */
+    uint8_t *z = malloc(n + 1), *roh = NULL, *rgb = NULL;       /* z: alle IDAT-Teile hintereinander */
     const uint8_t *palette = NULL;
     size_t o = 8, zn = 0, zeile = 0, schritt = 1, i;
-    unsigned farben = 0, tiefe = 0, art = 0;
+    unsigned farben = 0, tiefe = 0, art = 0, breite = 0, hoehe = 0, x, y;
     struct strom s;
-    int x, y, r = -1;
+    int r = -1;
     if (!z || n < 8 || memcmp(d, marke, 8)) goto ende;
     while (n - o >= 12) {
         size_t l = be32(d + o);
         const uint8_t *t = d + o + 4, *p = d + o + 8;
         if (l > n - o - 12) goto ende;
         if (!memcmp(t, "IHDR", 4)) {
-            if (l != 13 || zeile || be32(p) != COVER || be32(p + 4) != COVER || p[10] || p[11] || p[12]) goto ende;
+            if (l != 13 || zeile || p[10] || p[11] || p[12]) goto ende;
+            breite = be32(p);
+            hoehe = be32(p + 4);
+            if (!breite || !hoehe || breite > COVER_QUELLE || hoehe > COVER_QUELLE) goto ende;
             tiefe = p[8];
             art = p[9];
             if (art > 6 || !kanaele[art] || (tiefe != 8 && !((art == 0 || art == 3) && (tiefe == 1 || tiefe == 2 || tiefe == 4)))) goto ende;
-            zeile = (COVER * kanaele[art] * tiefe + 7) / 8;
+            zeile = (breite * kanaele[art] * tiefe + 7) / 8;
             schritt = tiefe == 8 ? kanaele[art] : 1;
         } else if (!memcmp(t, "PLTE", 4)) {
             palette = p;
@@ -182,21 +209,22 @@ int png_lesen(const uint8_t *d, size_t n, uint16_t *aus)
     }
     if (!zeile || zn < 2 || (art == 3 && !palette)) goto ende;
     memset(&s, 0, sizeof s);
-    s.max = (zeile + 1) * COVER;
-    if (!(roh = malloc(s.max))) goto ende;
+    s.max = (zeile + 1) * hoehe;
+    if (!(roh = malloc(s.max)) || !(rgb = malloc((size_t)breite * hoehe * 3))) goto ende;
     s.d = z + 2;                        /* zlib-Kopf */
     s.n = zn - 2;
     s.aus = roh;
     if (entpacken(&s) || s.len != s.max) goto ende;
-    for (y = 0; y < COVER; y++) {
+    for (y = 0; y < hoehe; y++) {
         uint8_t *q = roh + (size_t)y * (zeile + 1), *vor = y ? q - zeile : NULL, filter = *q++;
         if (filter > 4) goto ende;
         for (i = 0; i < zeile; i++) {
             int a = i >= schritt ? q[i - schritt] : 0, b = vor ? vor[i] : 0, c = vor && i >= schritt ? vor[i - schritt] : 0;
             q[i] = (uint8_t)(q[i] + (filter == 1 ? a : filter == 2 ? b : filter == 3 ? (a + b) / 2 : filter == 4 ? paeth(a, b, c) : 0));
         }
-        for (x = 0; x < COVER; x++) {
+        for (x = 0; x < breite; x++) {
             const uint8_t *p = q + (size_t)x * schritt;
+            uint8_t *f = rgb + ((size_t)y * breite + x) * 3;
             unsigned rot, gruen, blau;
             if (art == 0 || art == 3) {
                 unsigned v = tiefe == 8 ? q[x] : (q[x * tiefe / 8] >> (8 - tiefe - x * tiefe % 8)) & ((1u << tiefe) - 1);
@@ -209,27 +237,34 @@ int png_lesen(const uint8_t *d, size_t n, uint16_t *aus)
                 rot = p[0]; gruen = art == 4 ? p[0] : p[1]; blau = art == 4 ? p[0] : p[2];
                 if (deckung != 255) { rot = rot * deckung / 255; gruen = gruen * deckung / 255; blau = blau * deckung / 255; }
             }
-            aus[y * COVER + x] = (uint16_t)(rot >> 3 << 11 | gruen >> 2 << 5 | blau >> 3);
+            f[0] = (uint8_t)rot; f[1] = (uint8_t)gruen; f[2] = (uint8_t)blau;
         }
     }
+    einpassen(rgb, breite, hoehe, aus);
     r = 0;
 ende:
+    free(rgb);
     free(roh);
     free(z);
     return r;
 }
 
-int cover_setzen(const uint8_t *png, size_t n)
+void cover_zeigen(const uint16_t *bild)
 {
-    static uint16_t neu[COVER * COVER];     /* nur der Netz-Thread ruft das auf */
     static unsigned zaehler;
-    int r = n ? png_lesen(png, n, neu) : 0;
     pthread_mutex_lock(&cover.m);
-    if (n && !r) {
-        memcpy(cover.p, neu, sizeof neu);
+    if (bild) {
+        memcpy(cover.p, bild, sizeof cover.p);
         if (!++zaehler) zaehler = 1;
         cover.nr = zaehler;
     } else cover.nr = 0;
     pthread_mutex_unlock(&cover.m);
+}
+
+int cover_setzen(const uint8_t *png, size_t n)
+{
+    static uint16_t neu[COVER * COVER];     /* nur der Netz-Thread ruft das auf */
+    int r = n ? png_lesen(png, n, neu) : 0;
+    cover_zeigen(n && !r ? neu : NULL);
     return r;
 }
