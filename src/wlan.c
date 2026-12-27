@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/klog.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -149,6 +150,44 @@ static void funk_normal(void)
     rufen(leistung);
 }
 
+/* Die Suche laesst sich so nur beim AR6002 einstellen, die spaeteren Radios haben einen anderen Chip */
+static int ar6002(void)
+{
+    static int ja = -1;
+    char z[128];
+    unsigned r = 99;
+    FILE *f;
+    if (ja >= 0) return ja;
+    if ((f = fopen("/proc/cpuinfo", "r"))) {
+        while (fgets(z, sizeof z, f)) if (sscanf(z, "Revision : %x", &r) == 1) break;
+        fclose(f);
+    }
+    return ja = r < 9;
+}
+
+/* Aktive Suche: der Chip fragt, und jede zu lange Antwort kostet ihn Speicher. Passive Suche: er hoert nur zu. Der Treiber
+   beginnt nach dem Laden mit aktiver Suche. 200 ms je Kanal, denn manche Netze melden sich nur alle 300 ms */
+static int sucht_aktiv = 1, braucht_aktiv;         /* braucht_aktiv: dieses Netz wurde zuletzt nur so gefunden */
+static struct wlan_verlust verlust;
+
+static void suchart(int aktiv)
+{
+    const char *const arg[] = {"/lib/atheros/wmiconfig", "-i", "eth1", "--scan", "--pas=200", "--scanctrlflags",
+                               "1", "1", aktiv ? "1" : "0", "1", "1", "1", NULL};
+    if (aktiv == sucht_aktiv || !ar6002()) return;
+    rufen(arg);
+    sucht_aktiv = aktiv;
+}
+
+static void kernel_lesen(void)
+{
+    static char b[32769];           /* der Kernel des Radios merkt sich 16 KB */
+    int n = klogctl(3, b, sizeof b - 1);
+    if (n <= 0) return;
+    b[n] = 0;
+    wlan_kernel(&verlust, b);
+}
+
 static void ganz_lesen(const char *pfad, char *b, size_t n)
 {
     FILE *f = fopen(pfad, "r");
@@ -196,6 +235,7 @@ static void treiber_neu(void)
     unlink(WLAN_PID);               /* sonst wartet das Skript auf ein Programm, das inzwischen diese Nummer hat */
     wpa_schliessen();
     rufen(neu);
+    sucht_aktiv = 1;
 }
 
 static int lan_frei;               /* eth0 hat seine Adresse abgegeben und braucht beim Einstecken eine neue */
@@ -213,6 +253,7 @@ static void einschalten(int id)
     lan_frei = 1;
     dhcp(LAN_PID, SIGUSR2);         /* Adresse von eth0 freigeben, sonst zeigen die Routen weiter dorthin */
     funk_normal();
+    suchart(braucht_aktiv && verlust.n < VERLUST_PAUSE);
     snprintf(b, sizeof b, "SELECT_NETWORK %d", id);
     wpa_ok(b);
     wpa_ok("REASSOCIATE");
@@ -347,6 +388,8 @@ void *wlan_thread(void *arg)
     int alt = -1;                   /* >= 0: id ist ein neues Netz auf Probe, alt das bisherige */
     char altname[33] = "", gemeldet[32] = "";
     struct wlan_waechter wache = {0, 0};
+    struct wlan_sperre sperre = {0, 0};
+    int64_t kernel_t = 0;
     uint32_t router = 0;
     int antwort = 0;
     int64_t gefragt_t = 0, wpa_weg = 0;     /* wpa_weg: seit wann wpa_supplicant nicht mehr antwortet */
@@ -356,6 +399,7 @@ void *wlan_thread(void *arg)
     kabel_name(w->dhcp_name);
     if (chip_firmware("/lib/atheros", "/etc/snapradio/old-wifi-firmware") > 0) fprintf(stderr, "Wi-Fi chip firmware changed, used from the next restart of the radio\n");
     wpa_reparieren();
+    kernel_lesen();
     while (!*w->ende) {
         static char ssid[33];
         char neu[33], schluessel[64], zustand[32];
@@ -373,6 +417,8 @@ void *wlan_thread(void *arg)
 
         if (waehlen) {
             int probe = -1;
+            braucht_aktiv = 0;
+            sperre.folge = 0;
             if (alt >= 0) { entfernen(id); id = alt; alt = -1; strcpy(ssid, altname); if (aktiv) ausschalten(da); aktiv = 0; }
             fehler = 0;
             if (waehlen == 1 && (probe = anlegen(neu, schluessel)) < 0) {
@@ -448,15 +494,38 @@ void *wlan_thread(void *arg)
                 if (!strcmp(zustand, "SCANNING") || !strcmp(zustand, "DISCONNECTED") || !strcmp(zustand, "INACTIVE")) {
                     strcpy(zustand, "searching");
                     if (!such_seit) such_seit = t;
-                } else such_seit = 0;
-                stand = gesperrt ? "Check password" : such_seit && t - such_seit > SUCHE_S * 1000000LL ? "Not found" : "Connecting";
+                } else {
+                    if (such_seit) braucht_aktiv = sucht_aktiv;     /* gerade gefunden */
+                    such_seit = 0;
+                }
+                stand = gesperrt || sperre.folge ? "Check password" : such_seit && t - such_seit > SUCHE_S * 1000000LL ? "Not found" : "Connecting";
             } else {
                 char ip[32];
+                if (such_seit) braucht_aktiv = sucht_aktiv;
                 such_seit = 0;
                 if (dhcp(WLAN_PID, 0)) rufen(holen);
                 stand = wlan_feld(b, "ip_address", ip, sizeof ip) ? "Connected" : "Getting address";
             }
             if (strcmp(zustand, gemeldet)) { strcpy(gemeldet, zustand); fprintf(stderr, "Wi-Fi: %s\n", zustand); }
+        }
+        /* Auch ein tauber Chip laesst die Anmeldung scheitern. wpa_supplicant sperrt das Netz dann fuer immer laengere Zeit */
+        if (wlan_entsperren(&sperre, aktiv && alt < 0 && gesperrt, aktiv && !strcmp(stand, "Connected"), t)) {
+            char z[32];
+            fprintf(stderr, "Wi-Fi: signing in failed, trying again\n");
+            snprintf(z, sizeof z, "DISABLE_NETWORK %d", id);
+            wpa_ok(z);
+            snprintf(z, sizeof z, "ENABLE_NETWORK %d", id);
+            wpa_ok(z);
+            wpa_ok("REASSOCIATE");
+        }
+        if (t - kernel_t > 2000000) { kernel_t = t; kernel_lesen(); }
+        if (suchen) suchart(1);                 /* die Liste im Menue soll vollstaendig sein */
+        else if (aktiv && !suche_t && (such_seit || !strcmp(stand, "Connected"))) suchart(such_seit && verlust.n < VERLUST_PAUSE && wlan_suchart(t - such_seit, braucht_aktiv));
+        if (aktiv && !da && alt < 0 && ar6002() && wlan_verbraucht(&verlust, !strcmp(stand, "Connected"), w->spielt && w->spielt(), t)) {
+            fprintf(stderr, "Wi-Fi: too many long answers from other networks, restarting the driver\n");
+            treiber_neu();
+            aktiv = 0;                          /* der naechste Durchlauf verbindet wieder */
+            geaendert = 1;
         }
         if (!aktiv || alt >= 0 || gesperrt) { wache.seit = 0; router = 0; antwort = 0; }
         else {

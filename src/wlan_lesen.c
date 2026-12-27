@@ -188,3 +188,75 @@ int wlan_wachen(struct wlan_waechter *w, int gut, int64_t t)
     w->seit = t;
     return w->stufe++ ? WLAN_TREIBER_NEU : WLAN_NEU_ANMELDEN;
 }
+
+void wlan_kernel(struct wlan_verlust *v, const char *z)
+{
+    static const char gekuerzt[] = " AR6000 Truncated Management frame", geladen[] = " AR6000 Driver Rev";
+    const char *p, *ende, *neu = z;
+    size_t l = strlen(v->marke);
+    /* Hinter der letzten schon gelesenen Zeile weiter. Fehlt sie, ist das Protokoll uebergelaufen und alles darin neu */
+    if (l) for (p = z; (p = strstr(p, v->marke)); p += l) neu = p + l;
+    if (neu != z) { neu = strchr(neu, '\n'); if (!neu++) return; }
+    for (z = neu; (ende = strchr(z, '\n')); z = ende + 1) {
+        if (*z == '<' && (p = memchr(z, '>', (size_t)(ende - z)))) z = p + 1;
+        if (*z != '[' || !(p = memchr(z, ']', (size_t)(ende - z))) || (size_t)(p + 1 - z) >= sizeof v->marke) continue;
+        l = (size_t)(p + 1 - z);
+        memcpy(v->marke, z, l);
+        v->marke[l] = 0;
+        if (!strncmp(p + 1, geladen, sizeof geladen - 1)) v->n = 0;
+        else if (!strncmp(p + 1, gekuerzt, sizeof gekuerzt - 1)) v->n++;
+    }
+}
+
+int wlan_verbraucht(struct wlan_verlust *v, int verbunden, int spielt, int64_t t)
+{
+    int64_t abstand;
+    int folge = v->folge > 4 ? 4 : v->folge;
+    if (!v->musik) { v->musik = v->netz = t; v->beim_verbinden = v->n; }
+    if (spielt) v->musik = t;
+    if (!verbunden) v->beim_verbinden = -1;
+    else {
+        v->netz = t;
+        if (v->beim_verbinden < 0 || v->beim_verbinden > v->n) v->beim_verbinden = v->n;
+        if (v->n < VERLUST_PAUSE && t - v->geladen > 1800 * 1000000LL) v->folge = 0;
+    }
+    if (v->n < VERLUST_PAUSE) return 0;
+    if (!verbunden) {
+        if (t - v->netz < 10 * 1000000LL) return 0;         /* kurze Unterbrechung */
+        abstand = folge > 2 ? 600 : 120 << folge;
+    } else {
+        if (t - v->musik < 30 * 1000000LL && (v->n < VERLUST_ENDE || v->n == v->beim_verbinden)) return 0;
+        abstand = 600 << folge;
+    }
+    /* Kommen nach jedem Laden gleich wieder so viele zusammen, hilft es nicht: immer seltener */
+    if (v->folge && t - v->geladen < abstand * 1000000) return 0;
+    v->folge++;
+    v->geladen = t;
+    v->n = 0;
+    return 1;
+}
+
+int wlan_suchart(int64_t dauer, int erst_aktiv)
+{
+    int s = (int)(dauer / 1000000), passiv = 20;
+    if (erst_aktiv) { if (s < 15) return 1; s -= 15; }
+    for (;;) {
+        if (s < passiv) return 0;
+        s -= passiv;
+        if (s < 15) return 1;
+        s -= 15;
+        passiv = passiv == 20 ? 60 : 120;
+        if (passiv == 120) s %= 135;
+    }
+}
+
+int wlan_entsperren(struct wlan_sperre *s, int gesperrt, int verbunden, int64_t t)
+{
+    if (verbunden) { s->seit = 0; s->folge = 0; }
+    if (!gesperrt) { s->seit = 0; return 0; }
+    if (!s->seit) s->seit = t;
+    if (t - s->seit < (s->folge > 4 ? 300 : 15 << s->folge) * 1000000LL) return 0;
+    s->seit = t;
+    s->folge++;
+    return 1;
+}

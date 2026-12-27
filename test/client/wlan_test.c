@@ -77,6 +77,69 @@ int main(void)
         PRUEFE(anmelden == 1 && treiber >= 4 && treiber < 8);
         PRUEFE(!wlan_wachen(&w, 1, t) && !w.stufe);             /* geht wieder: von vorn */
     }
+    {
+        /* Zeilen aus dem Kernelprotokoll zaehlen */
+        #define KURZ(z) "[" z "] AR6000 Truncated Management frame ? Type=Probe response BSSID=00:11:22:33:44:55 SSID=\"Nachbar\" Length=504\n"
+        #define NEU(z) "[" z "] AR6000 Driver Rev = 0x22010053(2.2.1.83), ROM Rev = 0x20000188(2.0.0.392)\n"
+        struct wlan_verlust v = {0};
+        wlan_kernel(&v, ""); PRUEFE(v.n == 0);
+        wlan_kernel(&v, "ende einer Zeile\n" KURZ("    3.000001") NEU("   14.913891") KURZ("   76.996671") KURZ("   77.011779")); PRUEFE(v.n == 2);
+        wlan_kernel(&v, NEU("   14.913891") KURZ("   76.996671") KURZ("   77.011779")); PRUEFE(v.n == 2);      /* nichts Neues */
+        wlan_kernel(&v, KURZ("   77.011779") "<4>" KURZ("  101.574245") "[  102.000000] AR6000 disc"); PRUEFE(v.n == 3);     /* letzte Zeile unfertig */
+        wlan_kernel(&v, KURZ("  101.574245") "[  102.000000] AR6000 disconnected\n" "[  103.000000] SSID=\"x\" AR6000 Truncated Management frame\n"); PRUEFE(v.n == 3);
+        wlan_kernel(&v, KURZ("  200.000000") KURZ("  201.000000")); PRUEFE(v.n == 5);            /* uebergelaufen: alles neu */
+        wlan_kernel(&v, KURZ("  201.000000") NEU("  233.306495")); PRUEFE(v.n == 0);            /* Treiber neu geladen */
+        wlan_kernel(&v, "AR6000 Truncated Management frame ohne Zeit\n"); PRUEFE(v.n == 0);
+    }
+    {
+        #define S 1000000LL
+        struct wlan_verlust v = {0};
+        int64_t t = 5 * S, letzte = 0;
+        int geladen = 0;
+        v.n = 7;
+        for (i = 0; i < 100; i++) PRUEFE(!wlan_verbraucht(&v, 1, 0, t += S));                   /* normal nach dem Start */
+        v.n = 9;
+        for (i = 0; i < 9; i++) PRUEFE(!wlan_verbraucht(&v, 0, 1, t += S));                     /* kurz weg */
+        PRUEFE(wlan_verbraucht(&v, 0, 0, t += S) && v.n == 0);                                    /* laenger weg: sofort */
+        PRUEFE(!wlan_verbraucht(&v, 1, 0, t += S));
+        memset(&v, 0, sizeof v); v.n = 9;
+        for (i = 0; i < 7200; i++) PRUEFE(!wlan_verbraucht(&v, 1, 1, t += S));                  /* Musik: warten */
+        for (i = 0; i < 29; i++) PRUEFE(!wlan_verbraucht(&v, 1, 0, t += S));
+        PRUEFE(wlan_verbraucht(&v, 1, 0, t += S));                                               /* Pause */
+        memset(&v, 0, sizeof v); v.n = 14;
+        for (i = 0; i < 7200; i++) PRUEFE(!wlan_verbraucht(&v, 1, 1, t += S));                  /* schon beim Verbinden so viele, und es geht */
+        v.n = 15; PRUEFE(wlan_verbraucht(&v, 1, 1, t += S));                                     /* es werden mehr */
+        /* Laden hilft nicht: hoechstens alle zwei, spaeter alle zehn Minuten */
+        memset(&v, 0, sizeof v);
+        for (i = 0; i < 4 * 3600; i++) {
+            v.n = 20;
+            if (!wlan_verbraucht(&v, 0, 0, t += S)) continue;
+            PRUEFE(!geladen || t - letzte >= (geladen > 2 ? 600 : 120) * S);
+            geladen++; letzte = t;
+        }
+        PRUEFE(geladen >= 20 && geladen <= 26);
+        memset(&v, 0, sizeof v); geladen = 0;
+        for (i = 0; i < 24 * 3600; i++) { v.n = 20; geladen += wlan_verbraucht(&v, 1, 0, t += S); }      /* ebenso mit Verbindung */
+        PRUEFE(geladen >= 5 && geladen <= 14);
+        v.n = 0; for (i = 0; i < 4 * 3600; i++) wlan_verbraucht(&v, 1, 0, t += S);
+        PRUEFE(v.folge == 0);
+    }
+    {
+        struct wlan_sperre s = {0, 0};
+        int64_t t = S;
+        int aktiv = 0;
+        PRUEFE(!wlan_suchart(0, 0) && !wlan_suchart(19 * S, 0) && wlan_suchart(20 * S, 0) && wlan_suchart(34 * S, 0) && !wlan_suchart(35 * S, 0));
+        PRUEFE(!wlan_suchart(94 * S, 0) && wlan_suchart(95 * S, 0) && !wlan_suchart(110 * S, 0));
+        PRUEFE(wlan_suchart(0, 1) && wlan_suchart(14 * S, 1) && !wlan_suchart(15 * S, 1) && wlan_suchart(35 * S, 1));
+        for (i = 0; i < 3600; i++) aktiv += wlan_suchart(i * S, 0);
+        PRUEFE(aktiv > 300 && aktiv < 450);                                 /* in einer Stunde meist passiv */
+        PRUEFE(wlan_suchart(400000000 * S, 0) >= 0);
+        for (i = 0, g = 0; i < 3600; i++) g += wlan_entsperren(&s, 1, 0, t += S);
+        PRUEFE(g >= 12 && g <= 17);                                         /* falsches Passwort: am Ende alle fuenf Minuten */
+        wlan_entsperren(&s, 0, 1, t); PRUEFE(!s.folge);
+        for (i = 0; i < 15; i++) PRUEFE(!wlan_entsperren(&s, 1, 0, t += S));
+        PRUEFE(wlan_entsperren(&s, 1, 0, t += S));
+    }
     srand(1);
     for (i = 0; i < 300000; i++) {          /* verfaelschte Antworten */
         int l = rand() % (int)sizeof scan, m;

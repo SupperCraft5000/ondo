@@ -57,6 +57,15 @@ static void snapserver_suchen(struct client_optionen *o)
     o->port = d.port;
 }
 
+static int spielt(void)
+{
+    int s;
+    pthread_mutex_lock(&player.m);
+    s = player.synchron;
+    pthread_mutex_unlock(&player.m);
+    return s;
+}
+
 int main(int argc, char **argv)
 {
     static char mac[32];
@@ -127,6 +136,7 @@ int main(int argc, char **argv)
         steuerung.ende = uhr.ende = &player.beendet;
         geraet = (struct geraet){&player, &steuerung, &uhr, !sendspin ? *e.server ? e.server : "Snapserver" : *e.sendspin ? e.sendspin : "Music Assistant", &web, VERSION, &wlan, &station, 0, &e, pfad, gelesen && einst_gleich(&e, &datei)};
         wlan.ende = station.ende = &player.beendet;
+        wlan.spielt = spielt;
         web.station = &station;
         b64_schreiben(schluessel.oeffentlich, 32, station.kennung);
         mac_lesen(station.mac, sizeof station.mac);
