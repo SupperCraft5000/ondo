@@ -217,15 +217,18 @@ int wlan_verbraucht(struct wlan_verlust *v, int verbunden, int spielt, int64_t t
     if (!verbunden) v->beim_verbinden = -1;
     else {
         v->netz = t;
-        if (v->beim_verbinden < 0 || v->beim_verbinden > v->n) v->beim_verbinden = v->n;
+        if (v->beim_verbinden < 0) v->seit = t;
+        /* Das Protokoll wird nur alle paar Sekunden gelesen: was gleich nach dem Verbinden auftaucht, stammt noch von der Suche */
+        if (v->beim_verbinden < 0 || v->beim_verbinden > v->n || t - v->seit < 5 * 1000000LL) v->beim_verbinden = v->n;
         if (v->n < VERLUST_PAUSE && t - v->geladen > 1800 * 1000000LL) v->folge = 0;
     }
     if (v->n < VERLUST_PAUSE) return 0;
     if (!verbunden) {
-        if (t - v->netz < 10 * 1000000LL) return 0;         /* kurze Unterbrechung */
-        abstand = folge > 2 ? 600 : 120 << folge;
+        if (t - v->netz < (v->n < VERLUST_ENDE ? 30 : 10) * 1000000LL) return 0;    /* das Verbinden selbst braucht schon einige */
+        abstand = folge > 2 ? 240 : 60 << folge;
     } else {
-        if (t - v->musik < 30 * 1000000LL && (v->n < VERLUST_ENDE || v->n == v->beim_verbinden)) return 0;
+        /* Verbunden sucht das Radio kaum noch. Neu laden und verbinden kostet gleich wieder so viele: nur, wenn es mehr werden */
+        if (v->n == v->beim_verbinden || (v->n < VERLUST_ENDE && t - v->musik < 30 * 1000000LL)) return 0;
         abstand = 600 << folge;
     }
     /* Kommen nach jedem Laden gleich wieder so viele zusammen, hilft es nicht: immer seltener */
@@ -234,20 +237,6 @@ int wlan_verbraucht(struct wlan_verlust *v, int verbunden, int spielt, int64_t t
     v->geladen = t;
     v->n = 0;
     return 1;
-}
-
-int wlan_suchart(int64_t dauer, int erst_aktiv)
-{
-    int s = (int)(dauer / 1000000), passiv = 20;
-    if (erst_aktiv) { if (s < 15) return 1; s -= 15; }
-    for (;;) {
-        if (s < passiv) return 0;
-        s -= passiv;
-        if (s < 15) return 1;
-        s -= 15;
-        passiv = passiv == 20 ? 60 : 120;
-        if (passiv == 120) s %= 135;
-    }
 }
 
 int wlan_entsperren(struct wlan_sperre *s, int gesperrt, int verbunden, int64_t t)

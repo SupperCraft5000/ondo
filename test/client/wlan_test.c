@@ -99,27 +99,36 @@ int main(void)
         v.n = 7;
         for (i = 0; i < 100; i++) PRUEFE(!wlan_verbraucht(&v, 1, 0, t += S));                   /* normal nach dem Start */
         v.n = 9;
-        for (i = 0; i < 9; i++) PRUEFE(!wlan_verbraucht(&v, 0, 1, t += S));                     /* kurz weg */
+        for (i = 0; i < 29; i++) PRUEFE(!wlan_verbraucht(&v, 0, 1, t += S));                    /* kurz weg */
         PRUEFE(wlan_verbraucht(&v, 0, 0, t += S) && v.n == 0);                                    /* laenger weg: sofort */
         PRUEFE(!wlan_verbraucht(&v, 1, 0, t += S));
+        memset(&v, 0, sizeof v); v.n = 13;
+        for (i = 0; i < 10; i++) PRUEFE(!wlan_verbraucht(&v, 0, 0, t += S));
+        PRUEFE(wlan_verbraucht(&v, 0, 0, t += S));                                               /* schon viele: frueher */
+        /* Router mit langen Antworten nebenan: neun beim Verbinden, eine wird erst danach gezaehlt. Nie neu laden */
         memset(&v, 0, sizeof v); v.n = 9;
+        for (i = 0; i < 17; i++) PRUEFE(!wlan_verbraucht(&v, 0, 0, t += S));
+        for (i = 0; i < 24 * 3600; i++) { if (i == 2) v.n = 10; if (wlan_verbraucht(&v, 1, i % 7200 < 3600, t += S)) { PRUEFE(0); break; } }
+        memset(&v, 0, sizeof v); v.n = 7;
+        for (i = 0; i < 9; i++) PRUEFE(!wlan_verbraucht(&v, 1, 1, t += S));
+        v.n = 9;
         for (i = 0; i < 7200; i++) PRUEFE(!wlan_verbraucht(&v, 1, 1, t += S));                  /* Musik: warten */
         for (i = 0; i < 29; i++) PRUEFE(!wlan_verbraucht(&v, 1, 0, t += S));
         PRUEFE(wlan_verbraucht(&v, 1, 0, t += S));                                               /* Pause */
         memset(&v, 0, sizeof v); v.n = 14;
         for (i = 0; i < 7200; i++) PRUEFE(!wlan_verbraucht(&v, 1, 1, t += S));                  /* schon beim Verbinden so viele, und es geht */
         v.n = 15; PRUEFE(wlan_verbraucht(&v, 1, 1, t += S));                                     /* es werden mehr */
-        /* Laden hilft nicht: hoechstens alle zwei, spaeter alle zehn Minuten */
+        /* Laden hilft nicht: hoechstens jede Minute, spaeter alle vier */
         memset(&v, 0, sizeof v);
         for (i = 0; i < 4 * 3600; i++) {
             v.n = 20;
             if (!wlan_verbraucht(&v, 0, 0, t += S)) continue;
-            PRUEFE(!geladen || t - letzte >= (geladen > 2 ? 600 : 120) * S);
+            PRUEFE(!geladen || t - letzte >= (geladen > 2 ? 240 : 60) * S);
             geladen++; letzte = t;
         }
-        PRUEFE(geladen >= 20 && geladen <= 26);
+        PRUEFE(geladen >= 55 && geladen <= 64);
         memset(&v, 0, sizeof v); geladen = 0;
-        for (i = 0; i < 24 * 3600; i++) { v.n = 20; geladen += wlan_verbraucht(&v, 1, 0, t += S); }      /* ebenso mit Verbindung */
+        for (i = 0; i < 24 * 3600; i++) { v.n = i % 60 < 20 ? 19 : 20; geladen += wlan_verbraucht(&v, 1, 0, t += S); }      /* ebenso mit Verbindung */
         PRUEFE(geladen >= 5 && geladen <= 14);
         v.n = 0; for (i = 0; i < 4 * 3600; i++) wlan_verbraucht(&v, 1, 0, t += S);
         PRUEFE(v.folge == 0);
@@ -127,13 +136,6 @@ int main(void)
     {
         struct wlan_sperre s = {0, 0};
         int64_t t = S;
-        int aktiv = 0;
-        PRUEFE(!wlan_suchart(0, 0) && !wlan_suchart(19 * S, 0) && wlan_suchart(20 * S, 0) && wlan_suchart(34 * S, 0) && !wlan_suchart(35 * S, 0));
-        PRUEFE(!wlan_suchart(94 * S, 0) && wlan_suchart(95 * S, 0) && !wlan_suchart(110 * S, 0));
-        PRUEFE(wlan_suchart(0, 1) && wlan_suchart(14 * S, 1) && !wlan_suchart(15 * S, 1) && wlan_suchart(35 * S, 1));
-        for (i = 0; i < 3600; i++) aktiv += wlan_suchart(i * S, 0);
-        PRUEFE(aktiv > 300 && aktiv < 450);                                 /* in einer Stunde meist passiv */
-        PRUEFE(wlan_suchart(400000000 * S, 0) >= 0);
         for (i = 0, g = 0; i < 3600; i++) g += wlan_entsperren(&s, 1, 0, t += S);
         PRUEFE(g >= 12 && g <= 17);                                         /* falsches Passwort: am Ende alle fuenf Minuten */
         wlan_entsperren(&s, 0, 1, t); PRUEFE(!s.folge);

@@ -151,25 +151,13 @@ static void funk_normal(void)
     rufen(leistung);
 }
 
-/* Die Suche laesst sich so nur beim AR6002 einstellen, die spaeteren Radios haben einen anderen Chip */
+/* Die spaeteren Radios haben einen anderen Chip */
 static int ar6002(void)
 {
     return radio_bauart() < 9;
 }
 
-/* Aktive Suche: der Chip fragt, und jede zu lange Antwort kostet ihn Speicher. Passive Suche: er hoert nur zu. Der Treiber
-   beginnt nach dem Laden mit aktiver Suche. 200 ms je Kanal, denn manche Netze melden sich nur alle 300 ms */
-static int sucht_aktiv = 1, braucht_aktiv;         /* braucht_aktiv: dieses Netz wurde zuletzt nur so gefunden */
 static struct wlan_verlust verlust;
-
-static void suchart(int aktiv)
-{
-    const char *const arg[] = {"/lib/atheros/wmiconfig", "-i", "eth1", "--scan", "--pas=200", "--scanctrlflags",
-                               "1", "1", aktiv ? "1" : "0", "1", "1", "1", NULL};
-    if (aktiv == sucht_aktiv || !ar6002()) return;
-    rufen(arg);
-    sucht_aktiv = aktiv;
-}
 
 static void kernel_lesen(void)
 {
@@ -227,7 +215,6 @@ static void treiber_neu(void)
     unlink(WLAN_PID);               /* sonst wartet das Skript auf ein Programm, das inzwischen diese Nummer hat */
     wpa_schliessen();
     rufen(neu);
-    sucht_aktiv = 1;
 }
 
 static int lan_frei;               /* eth0 hat seine Adresse abgegeben und braucht beim Einstecken eine neue */
@@ -245,7 +232,6 @@ static void einschalten(int id)
     lan_frei = 1;
     dhcp(LAN_PID, SIGUSR2);         /* Adresse von eth0 freigeben, sonst zeigen die Routen weiter dorthin */
     funk_normal();
-    suchart(braucht_aktiv && verlust.n < VERLUST_PAUSE);
     snprintf(b, sizeof b, "SELECT_NETWORK %d", id);
     wpa_ok(b);
     wpa_ok("REASSOCIATE");
@@ -409,7 +395,6 @@ void *wlan_thread(void *arg)
 
         if (waehlen) {
             int probe = -1;
-            braucht_aktiv = 0;
             sperre.folge = 0;
             if (alt >= 0) { entfernen(id); id = alt; alt = -1; strcpy(ssid, altname); if (aktiv) ausschalten(da); aktiv = 0; }
             fehler = 0;
@@ -486,14 +471,10 @@ void *wlan_thread(void *arg)
                 if (!strcmp(zustand, "SCANNING") || !strcmp(zustand, "DISCONNECTED") || !strcmp(zustand, "INACTIVE")) {
                     strcpy(zustand, "searching");
                     if (!such_seit) such_seit = t;
-                } else {
-                    if (such_seit) braucht_aktiv = sucht_aktiv;     /* gerade gefunden */
-                    such_seit = 0;
-                }
+                } else such_seit = 0;
                 stand = gesperrt || sperre.folge ? "Check password" : such_seit && t - such_seit > SUCHE_S * 1000000LL ? "Not found" : "Connecting";
             } else {
                 char ip[32];
-                if (such_seit) braucht_aktiv = sucht_aktiv;
                 such_seit = 0;
                 if (dhcp(WLAN_PID, 0)) rufen(holen);
                 stand = wlan_feld(b, "ip_address", ip, sizeof ip) ? "Connected" : "Getting address";
@@ -511,8 +492,6 @@ void *wlan_thread(void *arg)
             wpa_ok("REASSOCIATE");
         }
         if (t - kernel_t > 2000000) { kernel_t = t; kernel_lesen(); }
-        if (suchen) suchart(1);                 /* die Liste im Menue soll vollstaendig sein */
-        else if (aktiv && !suche_t && (such_seit || !strcmp(stand, "Connected"))) suchart(such_seit && verlust.n < VERLUST_PAUSE && wlan_suchart(t - such_seit, braucht_aktiv));
         if (aktiv && !da && alt < 0 && ar6002() && wlan_verbraucht(&verlust, !strcmp(stand, "Connected"), w->spielt && w->spielt(), t)) {
             fprintf(stderr, "Wi-Fi: too many long answers from other networks, restarting the driver\n");
             treiber_neu();
