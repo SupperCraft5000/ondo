@@ -20,7 +20,7 @@
 enum { S_WIEDERGABE, S_STANDBY, S_MENUE, S_TON, S_NETZ, S_SYSTEM, S_WLAN, S_TEXT };
 enum art { UNTER, WAHL, ZAHL, INFO, TUN };
 struct eintrag { const char *text; enum art art; int ziel; };   /* ziel: Seite oder Aktion */
-struct menue { const char *titel; int anzahl; struct eintrag e[9]; };
+struct menue { const char *titel; int anzahl; struct eintrag e[10]; };
 
 static const struct menue menues[] = {
     [S_MENUE] = {"Menu", 5, {
@@ -31,8 +31,8 @@ static const struct menue menues[] = {
         {"Headphones maximum", ZAHL, A_KH_MAX}, {"Bass", ZAHL, A_BASS}, {"Treble", ZAHL, A_HOEHEN}}},
     [S_NETZ] = {"Network", 5, {
         {"Connection", INFO, 1}, {"Address", INFO, 2}, {"Choose Wi-Fi", UNTER, S_WLAN}, {"Wi-Fi status", INFO, 5}, {"Clear web password", TUN, A_PASSWORT_WEG}}},
-    [S_SYSTEM] = {"System", 9, {
-        {"Brightness", ZAHL, A_HELLIGKEIT}, {"Player view", WAHL, A_ANSICHT}, {"In standby", WAHL, A_STANDBY}, {"Language / Sprache", WAHL, A_SPRACHE},
+    [S_SYSTEM] = {"System", 10, {
+        {"Brightness", ZAHL, A_HELLIGKEIT}, {"Dim in the dark", WAHL, A_HELLIGKEIT_AUTO}, {"Player view", WAHL, A_ANSICHT}, {"In standby", WAHL, A_STANDBY}, {"Language / Sprache", WAHL, A_SPRACHE},
         {"Time zone", WAHL, A_ZEITZONE},
         {"Name", INFO, 4}, {"Version", INFO, 3}, {"Reset settings", TUN, A_ZURUECKSETZEN}, {"Restart", TUN, A_NEUSTART}}},
 };
@@ -54,6 +54,7 @@ static const char *const deutsch[][2] = {
     {"Wi-Fi status", "WLAN-Zustand"},
     {"Clear web password", "Web-Passwort löschen"},
     {"Brightness", "Helligkeit"},
+    {"Dim in the dark", "Im Dunkeln dimmen"},
     {"Player view", "Player-Ansicht"},
     {"Sound bars", "Klangbalken"},
     {"In standby", "Im Standby"},
@@ -138,6 +139,7 @@ static int *feld(struct modell *m, int a, int *min, int *max, int *schritt)
     case A_SPRACHE: return &m->sprache;
     case A_ZEITZONE: *max = ZONEN - 1; return &m->zeitzone;
     case A_ANSICHT: *max = ANSICHT_BALKEN; return &m->ansicht;
+    case A_HELLIGKEIT_AUTO: return &m->helligkeit_auto;
     case A_HELLIGKEIT: *min = 1; *max = 10; return &m->helligkeit;
     }
     return NULL;
@@ -160,6 +162,7 @@ void ui_neu(struct oberflaeche *u, void (*aktion)(void *, enum aktion, int), voi
     u->arg = arg;
     u->m.laut_max = u->m.kh_max = 100;
     u->m.helligkeit = 7;
+    u->m.helligkeit_auto = 1;
     u->m.stunde = -1;
     u->neu = 1;
 }
@@ -606,6 +609,7 @@ static void wert(const struct modell *m, const struct eintrag *e, char *z, size_
     } else if (e->art == WAHL || e->art == ZAHL) {
         switch (e->ziel) {
         case A_QUELLE: snprintf(z, n, "%s", m->quelle == QUELLE_SENDSPIN ? "Sendspin" : "Snapcast"); break;
+        case A_HELLIGKEIT_AUTO: snprintf(z, n, "%s", wort(m, m->helligkeit_auto ? "On" : "Off")); break;
         case A_STUMM: snprintf(z, n, "%s", wort(m, m->stumm ? "On" : "Off")); break;
         case A_STANDBY: snprintf(z, n, "%s", wort(m, m->standby == STANDBY_AUS ? "Off" : "Clock")); break;
         case A_SPRACHE: snprintf(z, n, "%s", m->sprache == SPRACHE_DE ? "Deutsch" : "English"); break;

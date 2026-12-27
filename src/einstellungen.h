@@ -20,6 +20,7 @@ struct einstellungen {
     int laut_max, kh_max;           /* Obergrenzen in Prozent: Lautsprecher, Kopfhoerer */
     int bass, hoehen;               /* dB */
     int helligkeit, standby;
+    int helligkeit_auto;            /* im Dunkeln dunkler */
     int sprache;                    /* der Anzeige: 0 = Englisch, 1 = Deutsch */
     int ansicht;                    /* der Wiedergabe: 0 = Cover, 1 = Ring, 2 = Klangbalken */
     int version_pruefen;            /* Webseite fragt bei GitHub nach einer neuen Fassung */

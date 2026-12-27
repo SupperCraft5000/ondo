@@ -27,7 +27,7 @@ struct modell {
     int netze_anzahl, wlan_sucht;
     char wlan_ssid[33], wlan_stand[24];
     int web_passwort;               /* gesetzt */
-    int standby, helligkeit;        /* helligkeit 1..10 */
+    int standby, helligkeit, helligkeit_auto;   /* helligkeit 1..10 */
     int sprache, ansicht, zeitzone;             /* zeitzone: Nummer aus zonen.c */
     char station[64];               /* Name des gerade gewaehlten Senders, leer = nichts melden */
     const char *hinweis;            /* stattdessen eine feste Meldung, NULL = keine */
@@ -39,7 +39,7 @@ struct modell {
 /* Rechts/Links: Navigationsknopf. Lauter/Leiser: eigener Lautstaerkeknopf, wirkt auf jeder Seite. */
 enum ereignis { E_RECHTS, E_LINKS, E_DRUECKEN, E_ZURUECK, E_STUMM, E_LAUTER, E_LEISER, E_HEIM, E_AUSTASTE,
                 E_STATION1, E_STATION2, E_STATION3, E_STATION4, E_STATION5, E_STATION6, E_ANZAHL };
-enum aktion { A_LAUT, A_STUMM, A_QUELLE, A_LAUT_MAX, A_STANDBY, A_HELLIGKEIT, A_KH_MAX, A_BASS, A_HOEHEN, A_SPRACHE, A_ANSICHT, A_NEUSTART, A_PASSWORT_WEG,
+enum aktion { A_LAUT, A_STUMM, A_QUELLE, A_LAUT_MAX, A_STANDBY, A_HELLIGKEIT, A_HELLIGKEIT_AUTO, A_KH_MAX, A_BASS, A_HOEHEN, A_SPRACHE, A_ANSICHT, A_NEUSTART, A_PASSWORT_WEG,
               A_ZEITZONE, A_ZURUECKSETZEN, A_STATION,       /* Station: Wert 0..5 */
               A_WLAN_SUCHEN, A_WLAN_WAEHLEN };      /* waehlen: Name und Passwort stehen in ssid und text */
 

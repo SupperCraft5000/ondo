@@ -138,6 +138,7 @@ ${sec(L('Bass & Höhen','Bass & treble'),L('Änderungen sind sofort hörbar.','C
 ${sec(L('Obergrenzen','Volume limits'),L('Lauter wird das Radio nie, egal was der Server vorgibt.','The radio never gets louder than this, whatever the server asks for.'),rng('laut_max',L('Lautsprecher','Speaker'),'',10,100,5)+rng('kh_max',L('Kopfhörer','Headphones'),'',10,100,5))}`,
 display:()=>`<h1>Display</h1>
 ${sec(L('Anzeige','Screen'),'',rng('helligkeit',L('Helligkeit','Brightness'),L('Bei Bedienung und Wiedergabe.','While in use.'),1,10)
++sel('helligkeit_auto',L('Im Dunkeln dimmen','Dim in the dark'),L('Der Lichtsensor des Radios macht die Anzeige dunkler, wenn der Raum dunkel ist.','The light sensor of the radio dims the screen when the room is dark.'),[['1',L('Ein','On')],['0',L('Aus','Off')]],String(s.helligkeit_auto))
 +sel('ansicht',L('Während der Wiedergabe','During playback'),L('Cover kommen nur von Music Assistant über Sendspin.','Covers only come from Music Assistant through Sendspin.'),[['0','Cover'],['1',L('Ring mit Lautstärke','Ring with volume')],['2',L('Klangbalken','Sound bars')]],String(s.ansicht))
 +sel('standby',L('Im Standby','In standby'),L('Nach einer Minute ohne Musik und Bedienung.','After one minute without music or input.'),[['0',L('Uhr','Clock')],['1',L('Nichts, Display aus','Nothing, display off')]],String(s.standby))
 +sel('sprache',L('Sprache','Language'),L('Für das Radio und diese Seite. Oben rechts stellst du nur diese Seite um.','For the radio and this page. The button at the top right changes this page only.'),[['0','English'],['1','Deutsch']],String(s.sprache)))}
@@ -206,7 +207,7 @@ const drawLive=()=>{const t=(id,v)=>{const e=$('#l-'+id);if(e)e.textContent=v};
  const pl=$('#play');if(pl){pl.hidden=!s.steuerbar;const b=pl.querySelector('.go');b.setAttribute('aria-label',s.spielt?'Pause':L('Wiedergabe','Play'));b.querySelector('path').setAttribute('d',s.spielt?'M6 4h4.5v16H6zM13.5 4H18v16h-4.5z':'M7 4v16l13-8z')}
  const v=$('#laut');if(v){v.max=s.kopfhoerer?s.kh_max:s.laut_max;$('#laut-l').textContent=s.kopfhoerer?L('Kopfhörer','Headphones'):L('Lautsprecher','Speaker');$('#mute').setAttribute('aria-pressed',!!s.stumm)}
  for(const i of document.querySelectorAll('[data-r]'))if(!quiet[i.id]||Date.now()>quiet[i.id]){i.value=s[i.id];$(`#${i.id}-o`).textContent=show(i.id,s[i.id])}
- for(const k of['standby','sprache','ansicht','zeitzone']){const i=$('#'+k);if(i&&document.activeElement!==i)i.value=s[k]}
+ for(const k of['helligkeit_auto','standby','sprache','ansicht','zeitzone']){const i=$('#'+k);if(i&&document.activeElement!==i)i.value=s[k]}
  /* Neue Netze einblenden, aber nicht während etwas eingegeben wird */
  if(view==='net'&&netKey()!==netsOld&&!$('#key').value&&!dirty&&!['INPUT','SELECT'].includes(document.activeElement.tagName)){render();return}
  drawSig()};
@@ -255,7 +256,7 @@ root.addEventListener('input',e=>{const i=e.target;if(!('r'in i.dataset)){dirty=
  if(!waiting[i.id])waiting[i.id]=setTimeout(async()=>{waiting[i.id]=0;quiet[i.id]=Date.now()+1500;try{await set({[i.id]:i.value})}catch(x){quiet[i.id]=0;failed(x)}},150)});
 root.addEventListener('change',async e=>{const i=e.target;try{
  if(i.id==='fw'){if(i.files[0])await pick(i.files[0])}
- else if(['standby','sprache','ansicht','zeitzone'].includes(i.id)){await set({[i.id]:i.value});if(i.id==='sprache'){store('lang','');await load()}if(i.id==='zeitzone')setTimeout(load,400)}
+ else if(['helligkeit_auto','standby','sprache','ansicht','zeitzone'].includes(i.id)){await set({[i.id]:i.value});if(i.id==='sprache'){store('lang','');await load()}if(i.id==='zeitzone')setTimeout(load,400)}
  else if(i.id==='version_pruefen'){await set({version_pruefen:i.checked?1:0});await load();news();render()}
  else if(i.dataset.k){const n='taste'+i.dataset.k;await set({[n]:i.value,[n+'_name']:i.value?i.selectedOptions[0].text.replace(/["\\]/g,"'"):''});s[n]=i.value;s[n+'_name']=i.value?i.selectedOptions[0].text:'';say(L('Gespeichert','Saved'))}
  else fields()}catch(x){failed(x)}});

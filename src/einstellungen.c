@@ -16,7 +16,7 @@
 static const struct { const char *name; size_t ort; int min, max, vorgabe; } zahlen[] = {
 #define Z(n, a, b, v) {#n, offsetof(struct einstellungen, n), a, b, v}
     Z(laut_max, 10, 100, 40), Z(kh_max, 10, 100, 40), Z(bass, -6, 6, 0), Z(hoehen, -6, 6, 0),
-    Z(helligkeit, 1, 10, 7), Z(standby, 0, 1, 0), Z(quelle, 0, 1, 0), Z(laut, 0, 100, 20),
+    Z(helligkeit, 1, 10, 7), Z(helligkeit_auto, 0, 1, 1), Z(standby, 0, 1, 0), Z(quelle, 0, 1, 0), Z(laut, 0, 100, 20),
     Z(sprache, 0, 1, 0), Z(ansicht, 0, 2, 2), Z(version_pruefen, 0, 1, 1),
 };
 static int adresse_ok(const char *s), passwort_ok(const char *s), schluessel_ok(const char *s), zone_ok(const char *s), text_leer_ok(const char *s);

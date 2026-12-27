@@ -81,6 +81,8 @@ The server is the address set for Music Assistant, else the one found by mDNS (`
 
 ## Network
 
+- The light sensor is read once per second from `/sys/bus/i2c/devices/1-0010/ambient`. The value is a time: about 1 under a torch, 50 with room light, 100000 (the maximum) in the dark. `src/licht.c` turns it into a brightness on a logarithmic scale.
+  Radios from hardware revision 7 on have another sensor. Its scale is taken from the original interface and has not been measured.
 - Ethernet (`eth0`) and Wi-Fi (`eth1`) have the same MAC address and must never be active at the same time.
   Both report to the DHCP server as `ondo-` plus the last six digits of that address. For the cable, Ondo adds a `hostname` line to `/etc/network/interfaces`.
   `src/wlan.c` turns on Wi-Fi only after the cable has been missing for 4 s.

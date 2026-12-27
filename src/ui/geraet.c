@@ -1,6 +1,7 @@
 #include "geraet.h"
 #include "oberflaeche.h"
 #include "../client.h"
+#include "../licht.h"
 #include "../sendspin/sendspin.h"
 #include "../update.h"
 #include "../zeit.h"
@@ -23,7 +24,7 @@
 #include <unistd.h>
 
 #define LICHT "/sys/class/backlight/mxc_lcdc_bl.0/"
-#define AKKU "/sys/bus/i2c/devices/1-0010/"
+#define AKKU "/sys/bus/i2c/devices/1-0010/"         /* dort sitzt auch der Lichtsensor */
 #define EINGABEN 3
 
 static struct fb_var_screeninfo var;
@@ -64,10 +65,9 @@ static void schreibe(const char *pfad, int v)
     fclose(f);
 }
 
-static void licht(int stufe)            /* 0..10 */
+static void licht(int wert)             /* 0..255 */
 {
-    static const unsigned char wert[] = {0, 34, 48, 64, 82, 102, 126, 152, 182, 216, 255};
-    schreibe(LICHT "brightness", wert[stufe]);
+    schreibe(LICHT "brightness", wert);
     schreibe(LICHT "bl_power", 0);
 }
 
@@ -180,6 +180,7 @@ static void aktion(void *arg, enum aktion a, int w)
     case A_BASS: e->bass = w; player_klang(p, e->bass, e->hoehen); break;
     case A_HOEHEN: e->hoehen = w; player_klang(p, e->bass, e->hoehen); break;
     case A_HELLIGKEIT: e->helligkeit = w; break;
+    case A_HELLIGKEIT_AUTO: e->helligkeit_auto = w; break;
     case A_STANDBY: e->standby = w; break;
     case A_SPRACHE: e->sprache = w; break;
     case A_ANSICHT: e->ansicht = w; break;
@@ -227,6 +228,7 @@ static void uebernehmen(struct modell *m, const struct einstellungen *e)
     m->bass = e->bass;
     m->hoehen = e->hoehen;
     m->helligkeit = e->helligkeit;
+    m->helligkeit_auto = e->helligkeit_auto;
     m->standby = e->standby;
     m->sprache = e->sprache;
     m->ansicht = e->ansicht;
@@ -394,6 +396,8 @@ void *geraet_thread(void *arg)
     static struct bild b;
     int d = display_oeffnen(), e[EINGABEN], i, hell = -1, tty, modus = KD_TEXT, quelle = g->e->quelle;
     struct akku_wache wache = {0, 0};
+    struct licht umgebung = {-1, -1, -1, 0};
+    int64_t sensor_t = 0;
     int64_t naechstes = 0, netz_t = 0, akku_t = 0, neustart_t = 0, balken_t = 0;
 
     if (d < 0) return NULL;
@@ -469,7 +473,12 @@ void *geraet_thread(void *arg)
             balken_t = t + 70000;
         }
         if (u.neu) { ui_zeichnen(&u, &b); anzeigen(d, &b, 0, BILD_H_); }
-        if (ui_helligkeit(&u) != hell) licht(hell = ui_helligkeit(&u));
+        if (g->e->helligkeit_auto && t >= sensor_t) {
+            licht_messwert(&umgebung, licht_umgebung(lesen(AKKU "ambient"), radio_bauart()));
+            sensor_t = t + 1000000;
+        }
+        i = licht_takt(&umgebung, ui_helligkeit(&u), g->e->helligkeit_auto);
+        if (i != hell) licht(hell = i);
     }
     sichern(g, zeit_us(), 1);
     for (i = 0; i < EINGABEN; i++) if (e[i] >= 0) close(e[i]);

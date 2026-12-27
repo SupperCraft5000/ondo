@@ -209,8 +209,8 @@ static size_t stand(struct web *w, char *aus, size_t max, int64_t jetzt)
     s = w->stat;
     pthread_mutex_unlock(&w->m);
     dazu(&t, "{\"passwort\":%d,\"laut\":%d,\"stumm\":%d,\"laut_max\":%d,\"kh_max\":%d,\"bass\":%d,\"hoehen\":%d,"
-         "\"helligkeit\":%d,\"standby\":%d,\"sprache\":%d,\"ansicht\":%d,\"update\":%d,\"kopfhoerer\":%d,\"verbunden\":%d,\"spielt\":%d,\"steuerbar\":%d,\"quelle\":%d,\"wartet\":%d,\"version_pruefen\":%d,\"ma_zugang\":%d",
-         *e.passwort != 0, m.laut, m.stumm, e.laut_max, e.kh_max, e.bass, e.hoehen, e.helligkeit, e.standby, e.sprache, e.ansicht, w->update != NULL,
+         "\"helligkeit\":%d,\"helligkeit_auto\":%d,\"standby\":%d,\"sprache\":%d,\"ansicht\":%d,\"update\":%d,\"kopfhoerer\":%d,\"verbunden\":%d,\"spielt\":%d,\"steuerbar\":%d,\"quelle\":%d,\"wartet\":%d,\"version_pruefen\":%d,\"ma_zugang\":%d",
+         *e.passwort != 0, m.laut, m.stumm, e.laut_max, e.kh_max, e.bass, e.hoehen, e.helligkeit, e.helligkeit_auto, e.standby, e.sprache, e.ansicht, w->update != NULL,
          m.kopfhoerer, m.verbunden, m.spielt, m.steuerbar, e.quelle, m.wartet, e.version_pruefen, *e.ma_schluessel != 0);     /* der Schluessel selbst geht nie hinaus */
     dazu(&t, ",\"akku\":%d,\"akku_prozent\":%d,\"akku_schwach\":%d,\"akku_update\":%d", m.akku.art, m.akku.prozent, akku_schwach(&m.akku, AKKU_WARNUNG), !akku_schwach(&m.akku, AKKU_UPDATE));
     dazu_text(&t, "name", e.name);

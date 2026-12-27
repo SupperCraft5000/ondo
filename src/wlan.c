@@ -1,5 +1,6 @@
 #include "wlan.h"
 #include "chip.h"
+#include "licht.h"
 #include "update.h"
 #include "zeit.h"
 #include <netinet/in.h>
@@ -153,16 +154,7 @@ static void funk_normal(void)
 /* Die Suche laesst sich so nur beim AR6002 einstellen, die spaeteren Radios haben einen anderen Chip */
 static int ar6002(void)
 {
-    static int ja = -1;
-    char z[128];
-    unsigned r = 99;
-    FILE *f;
-    if (ja >= 0) return ja;
-    if ((f = fopen("/proc/cpuinfo", "r"))) {
-        while (fgets(z, sizeof z, f)) if (sscanf(z, "Revision : %x", &r) == 1) break;
-        fclose(f);
-    }
-    return ja = r < 9;
+    return radio_bauart() < 9;
 }
 
 /* Aktive Suche: der Chip fragt, und jede zu lange Antwort kostet ihn Speicher. Passive Suche: er hoert nur zu. Der Treiber
